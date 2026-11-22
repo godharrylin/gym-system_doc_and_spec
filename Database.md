@@ -1375,11 +1375,12 @@
     | **`is_success`** | Boolean | 是否成功開啟 (新增) | true (成功), false (失敗) |
     | **`device_record_dt`** | DateTime | 感應時間 | 2026-03-13 19:10:00 |
     | **`request_id`** | UniqueIdentifier / Unique filtered index | 呼叫方同一次操作的防重識別，不是授權憑證 | GUID |
-    | **`gate_station_sn`** | Int | 邏輯對應進／出站點 | 1 |
-    | **`gate_device_session_id`** | UniqueIdentifier | 操作當下的瀏覽器裝置授權 | GUID |
+    | **`gate_station_sn`** | Int NULL | 客人站點的進／出站點；正常 Admin 人工進出為 NULL，不偽造站點 | 1 |
+    | **`gate_device_session_id`** | UniqueIdentifier NULL | 客人操作當下的瀏覽器裝置授權；Admin 人工進出為 NULL | GUID |
+    | **`operator_id`** | nvarchar(50) NULL（既有） | 正常 Admin 人工進出的實際操作者，由登入憑證取得；usr_id 仍是被代操作會員，不要求理由 | Admin ID |
     | **`identity_kind`** | VarChar(20) | `Staff`／`Student`／`IdentifiedUser` 等身分快照 | Staff |
     | **`role_snapshot`** | NVarChar(1000) / JSON | 操作當下啟用角色，不存電話或 token | `["Admin"]` |
-    | **`operation_kind`** | VarChar(30) | 第一版正常客人站點使用 `CustomerGate` | CustomerGate |
+    | **`operation_kind`** | VarChar(30) | 客人站點為 `CustomerGate`；2026-11-05 人工進出程式接入 `ManualGate`，method 為 `Manual_Open`。Device Test 不寫此表 | ManualGate |
     | **`outcome`** | VarChar(20) | `Requested`／`Succeeded`／`Failed`／`Unknown`／`Denied` | Succeeded |
     | **`result_code`** | VarChar(80) | 穩定結果代碼 | COMMAND_ACCEPTED |
     | **`requested_at`** | DateTime2(3) | 後端收到操作並建立紀錄的台灣時間 | 2026-10-16 19:10:00.000 |

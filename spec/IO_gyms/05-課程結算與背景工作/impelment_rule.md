@@ -10,6 +10,8 @@
 
 ## 目標與範圍
 
+2026-11-04 已另建 [A／B 背景工作啟用與運行驗證討論](implement_plan/background-worker-enable-and-verification-plan.md)，記錄設定來源、啟停行為、StartDate 對既有工作的限制，以及不接硬體的 HostedService 驗證提案。僅建立討論文件，沒有因此啟用排程或修改 JSON／資料庫。
+
 實作下課十分鐘後的 B 及可恢復的 A／B 背景工作框架，將堂票占用正式結算，避免漏扣或重複扣。
 
 ## 已確認規則
