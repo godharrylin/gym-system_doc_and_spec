@@ -1380,7 +1380,7 @@
     | **`operator_id`** | nvarchar(50) NULL（既有） | 正常 Admin 人工進出的實際操作者，由登入憑證取得；usr_id 仍是被代操作會員，不要求理由 | Admin ID |
     | **`identity_kind`** | VarChar(20) | `Staff`／`Student`／`IdentifiedUser` 等身分快照 | Staff |
     | **`role_snapshot`** | NVarChar(1000) / JSON | 操作當下啟用角色，不存電話或 token | `["Admin"]` |
-    | **`operation_kind`** | VarChar(30) | 客人站點為 `CustomerGate`；2026-11-05 人工進出程式接入 `ManualGate`，method 為 `Manual_Open`。Device Test 不寫此表 | ManualGate |
+    | **`operation_kind`** | VarChar(30) | 客人站點為 `CustomerGate`；2026-11-05 人工進出程式接入 `ManualGate`，method 為 `Manual_Open`。Device Test 開門使用 `DeviceTest`／`System_Open`，記錄 operator_id，usr_id 留空，affects_presence 為 0 | ManualGate |
     | **`outcome`** | VarChar(20) | `Requested`／`Succeeded`／`Failed`／`Unknown`／`Denied` | Succeeded |
     | **`result_code`** | VarChar(80) | 穩定結果代碼 | COMMAND_ACCEPTED |
     | **`requested_at`** | DateTime2(3) | 後端收到操作並建立紀錄的台灣時間 | 2026-10-16 19:10:00.000 |
