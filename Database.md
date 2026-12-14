@@ -128,22 +128,40 @@
     - 目前這張表當作快取中心，放的內容是最近一次進場時間及最新的票券，包含剩餘堂數。
     - 未來可以擴充緊急連絡人等靜態欄位資訊
     - 該表更新時機
-        - **進場成功時：** 更新 `last_visit_at`。
-        - **扣點/核銷時：** 更新 `plan_balance_display` (例如從 10 left 變 9 left) 和 `valid_state`。
-        - **購買或付清時：** 更新 `payment_state`。
+        - **進場成功時：** 更新 `sdt_profile_cur_visit_at`。
+        - **扣點/核銷時：** 更新 `sdt_cur_ticket_remain_count` 和 `sdt_cur_ticket_valid_state`。
+        - **購買或付清時：** 更新 `sdt_cur_ticket_payment_state`。
     
     | **欄位名稱** | **資料類型** | **說明** | **範例** |
     | --- | --- | --- | --- |
-    | `usr_id` | Primary Key | 和User  資料表的`usr_id` 一致 | C00001 |
-    | `sdt_profile_cur_visit_at` | DateTime | 最近一次進場時間
-    以三叉機log資料更新 |  |
-    | `sdt_cur_ticket_id`  | varChar | 最新的票券id |  |
-    | `sdt_cur_ticket_type` | Enum | 最新一筆票券的種類 |  |
-    | `sdt_cur_ticket_valid_state` | Enum | 最新一筆票券的啟用狀態 |  |
-    | `sdt_cur_ticket_payment_state` | Enum | 最新一筆票券的付款狀態 |  |
-    | `sdt_cur_ticket_remain_count` | int(nullable) | 最新一筆票券的剩餘堂數(堂票才會有) |  |
-    | `sdt_cur_ticket_expire_dt` | DateTime | 最新一筆票券的到期日 |  |
-    | `sdt_cur_ticket_up_dt` | DateTime | 更新時間戳 |  |
+    | `usr_id` | nvarchar(50) NOT NULL (PK) | 和User  資料表的`usr_id` 一致 | C00001 |
+    | `sdt_profile_cur_visit_at` | datetime NULL | 最近一次進場時間，依三叉機紀錄更新 |  |
+    | `sdt_cur_ticket_id`  | nvarchar(50) NULL | 最新的票券id |  |
+    | `sdt_cur_ticket_type` | nvarchar(20) NULL | 最新一筆票券的種類 |  |
+    | `sdt_cur_ticket_valid_state` | nvarchar(20) NULL | 最新一筆票券的啟用狀態 |  |
+    | `sdt_cur_ticket_payment_state` | nvarchar(20) NULL | 最新一筆票券的付款狀態 |  |
+    | `sdt_cur_ticket_remain_count` | int NULL | 最新一筆票券的剩餘堂數(堂票才會有) |  |
+    | `sdt_cur_ticket_expire_dt` | datetime NULL | 最新一筆票券的到期日 |  |
+    | `sdt_cur_ticket_up_dt` | datetime NULL | 更新時間戳 |  |
+
+    **建表語法（2026-12-14 依 GymDB 已部署結構整理，供新建資料表使用）**
+
+    ```sql
+    CREATE TABLE [dbo].[sdt_profile]
+    (
+        [usr_id] nvarchar(50) NOT NULL,
+        [sdt_profile_cur_visit_at] datetime NULL,
+        [sdt_cur_ticket_id] nvarchar(50) NULL,
+        [sdt_cur_ticket_type] nvarchar(20) NULL,
+        [sdt_cur_ticket_valid_state] nvarchar(20) NULL,
+        [sdt_cur_ticket_payment_state] nvarchar(20) NULL,
+        [sdt_cur_ticket_remain_count] int NULL,
+        [sdt_cur_ticket_expire_dt] datetime NULL,
+        [sdt_cur_ticket_up_dt] datetime NULL,
+        CONSTRAINT [PK__sdt_prof__60621ABCDD64F17A] PRIMARY KEY CLUSTERED ([usr_id])
+    );
+    GO
+    ```
 - 學生票券資料表 **`sdt_ticket_pass`**
     - 學生持有的票券資訊，包括、到期日、使用次數，等使用權利。
     - `order_items_sn` 不可以唯一 ， 因為可能同一張訂單明細`order_items` 買了一個數量以上的相同方案(`order_items.quantity = 2;` pass A: `PACK_10`。pass B:`PACK_10`)。
@@ -620,24 +638,44 @@
         
         當使用者做一次**「付錢」(Pay)**的操作時，系統會改動**多個資料表 / 多個欄位**，因此會產生**多筆 audit log**。這些 log 雖然是不同資料，但都屬於**同一個行為**，所以用**同一個 `batch_id`**來關聯。
         
-    - 另一個比較省空間的改動是，以整張表為單位改。
+    - 以下為未採用的整表變更紀錄構想，現行資料表按欄位記錄。
         - target_table 欄位
         - change_data欄位(JSON格式)
     
     | **欄位名稱** | **資料型別** | **說明** | **範例** |
     | --- | --- | --- | --- |
-    | **`log_sn`** | Primary Key | 紀錄流水號 | 1, 2, 3... |
-    | **`orders_sn`** | 邏輯關聯 | 整筆交易的編號（必填，用來快速找出一筆單的所有歷史）。 |  |
-    | **`batch_id`** | varChar | 該次改動的流水號
-    (有可能一次改兩個欄位，所以該欄位可以重複) | C20260313001 |
-    | **`order_items_sn`** | 邏輯關聯 | **(可為空)** 關聯的明細流水號 | ITM_005 (若是改主表則填 NULL) |
-    | **`target_table`** | Varchar | 發生變動的資料表名稱 | `orders` 或 `order_items` |
-    | **`target_column`** | Varchar | **變動的欄位名稱** | `payment_state`, `actual_amount` |
-    | **`old_value`** | **NVarChar** | 變更前的值（轉成文字儲存） | `Unpaid` 或 `1860` |
-    | **`new_value`** | **NVarChar** | 變更後的值（轉成文字儲存） | `Paid` 或 `1800` |
-    | **`operator_id`** | Varchar | 操作者 ID（是誰改的） | `admin_01` |
-    | **`log_dt`** | DateTime | 紀錄產生的時間 | 2026-03-13 14:00:00 |
-    | **`remark`** | Text | 備註（選填） | 學生現場付現、手動折扣 60 元 |
+    | **`log_sn`** | int IDENTITY(1,1) NOT NULL (PK) | 紀錄流水號 | 1, 2, 3... |
+    | **`orders_sn`** | nvarchar(50) NULL | 交易編號，供查詢整筆訂單的變更歷史。資料庫允許 NULL。 |  |
+    | **`batch_id`** | nvarchar(50) NULL | 該次改動的流水號 (有可能一次改兩個欄位，所以該欄位可以重複) | C20260313001 |
+    | **`order_items_sn`** | nvarchar(50) NULL | **(可為空)** 關聯的明細流水號 | ITM_005 (若是改主表則填 NULL) |
+    | **`target_table`** | nvarchar(50) NULL | 發生變動的資料表名稱 | `orders` 或 `order_items` |
+    | **`target_column`** | nvarchar(50) NULL | **變動的欄位名稱** | `payment_state`, `actual_amount` |
+    | **`old_value`** | nvarchar(max) NULL | 變更前的值（轉成文字儲存） | `Unpaid` 或 `1860` |
+    | **`new_value`** | nvarchar(max) NULL | 變更後的值（轉成文字儲存） | `Paid` 或 `1800` |
+    | **`operator_id`** | nvarchar(50) NULL | 操作者 ID（是誰改的） | `admin_01` |
+    | **`log_dt`** | datetime NULL | 紀錄產生的時間 | 2026-03-13 14:00:00 |
+    | **`remark`** | nvarchar(max) NULL | 備註（選填） | 學生現場付現、手動折扣 60 元 |
+
+    **建表語法（2026-12-14 依 GymDB 已部署結構整理，供新建資料表使用）**
+
+    ```sql
+    CREATE TABLE [dbo].[order_audit_logs]
+    (
+        [log_sn] int IDENTITY(1,1) NOT NULL,
+        [orders_sn] nvarchar(50) NULL,
+        [batch_id] nvarchar(50) NULL,
+        [order_items_sn] nvarchar(50) NULL,
+        [target_table] nvarchar(50) NULL,
+        [target_column] nvarchar(50) NULL,
+        [old_value] nvarchar(max) NULL,
+        [new_value] nvarchar(max) NULL,
+        [operator_id] nvarchar(50) NULL,
+        [log_dt] datetime NULL,
+        [remark] nvarchar(max) NULL,
+        CONSTRAINT [PK__order_au__9E24292645AC46A6] PRIMARY KEY CLUSTERED ([log_sn])
+    );
+    GO
+    ```
 - 票券種類表 **`ticket_plan_kind`**
     - 負責分類票券種類，月票的有效天數
     - `ticket_plan_family_code`
@@ -1367,33 +1405,75 @@
     
     | **欄位名稱** | **資料類型** | **說明** | **範例** |
     | --- | --- | --- | --- |
-    | **`device_record_sn`** | PK | 流水號 | 1 |
-    | **`usr_id`** | FK | 誰刷的 | U0001 |
-    | **`direction`** | Int / Enum | 進或出 | 1: 進, 2: 出 |
-    | **`method`** | VarChar | 感應方式 | `QR_Code`, `RFID`, `System_Open`, `Manual_Open` |
-    | **`device_id`** | VarChar | 機器編號 (新增) | Gate_01, Gate_02 |
-    | **`is_success`** | Boolean | 是否成功開啟 (新增) | true (成功), false (失敗) |
-    | **`device_record_dt`** | DateTime | 感應時間 | 2026-03-13 19:10:00 |
-    | **`request_id`** | UniqueIdentifier / Unique filtered index | 呼叫方同一次操作的防重識別，不是授權憑證 | GUID |
-    | **`gate_station_sn`** | Int NULL | 客人站點的進／出站點；正常 Admin 人工進出為 NULL，不偽造站點 | 1 |
-    | **`gate_device_session_id`** | UniqueIdentifier NULL | 客人操作當下的瀏覽器裝置授權；Admin 人工進出為 NULL | GUID |
-    | **`operator_id`** | nvarchar(50) NULL（既有） | 正常 Admin 人工進出的實際操作者，由登入憑證取得；usr_id 仍是被代操作會員，不要求理由 | Admin ID |
-    | **`identity_kind`** | VarChar(20) | `Staff`／`Student`／`IdentifiedUser` 等身分快照 | Staff |
-    | **`role_snapshot`** | NVarChar(1000) / JSON | 操作當下啟用角色，不存電話或 token | `["Admin"]` |
-    | **`operation_kind`** | VarChar(30) | 客人站點為 `CustomerGate`；2026-11-05 人工進出程式接入 `ManualGate`，method 為 `Manual_Open`。Device Test 開門使用 `DeviceTest`／`System_Open`，記錄 operator_id，usr_id 留空，affects_presence 為 0 | ManualGate |
-    | **`outcome`** | VarChar(20) | `Requested`／`Succeeded`／`Failed`／`Unknown`／`Denied` | Succeeded |
-    | **`result_code`** | VarChar(80) | 穩定結果代碼 | COMMAND_ACCEPTED |
-    | **`requested_at`** | DateTime2(3) | 後端收到操作並建立紀錄的台灣時間 | 2026-10-16 19:10:00.000 |
-    | **`responded_at`** | DateTime2(3) | 收到廠商結果或確定拒絕的時間 | 2026-10-16 19:10:00.125 |
-    | **`completed_at`** | DateTime2(3) | 此筆處理落庫完成的業務結果時間 | 2026-10-16 19:10:00.125 |
-    | **`remark`** | NVarChar(500) | 非敏感異常說明，不存 Cookie／配對碼／電話 | 結果不明原因 |
-    | **`affects_presence`** | Bit | 1 才能作館內狀態推導事件；失敗、拒絕、Unknown、Mock 必須為 0 | 1 |
-    | **`is_simulated`** | Bit | 是否由 Turnstile Mock 產生；Mock 成功不等於實際進出 | 0 |
-    | **`attendance_sn`** | Int NULL | 第四階段：此次開門準備對應的出席主鍵；邏輯關聯，不設外鍵 | 123 |
-    | **`reservation_sn`** | BigInt NULL | 此次使用的占用；月票無占用時為 NULL；是否由本次建立另看下方旗標 | 456 |
-    | **`admission_kind`** | VarChar(20) NULL | 進場為 `RegularEntry`／`PreEntry`／`Return`；課程關聯的成功離場使用 `Exit`，且 created_pending／created_reservation 均為 0；不是自由文字授權原因。`Exit` 為 2026-10-29 目標規則，程式與資料尚待驗證 | RegularEntry |
-    | **`created_pending`** | Bit NULL | 本次是否新建／恢復 Pending；失敗時不得取消先前有效參加 | 1 |
-    | **`created_reservation`** | Bit NULL | 本次是否新建占用；失敗只處理自己的新占用，不能釋放他次請求占用 | 1 |
+    | **`device_record_sn`** | int IDENTITY(1,1) NOT NULL (PK) | 流水號 | 1 |
+    | **`usr_id`** | nvarchar(50) NULL | 進出者的使用者 ID，僅邏輯關聯，未設外鍵 | U0001 |
+    | **`direction`** | int NULL | 進或出 | 1: 進, 2: 出 |
+    | **`method`** | nvarchar(50) NULL | 感應方式 | `QR_Code`, `RFID`, `System_Open`, `Manual_Open` |
+    | **`device_id`** | nvarchar(50) NULL | 機器編號 (新增) | Gate_01, Gate_02 |
+    | **`is_success`** | bit NULL | 是否成功開啟 (新增) | true (成功), false (失敗) |
+    | **`device_record_dt`** | datetime NULL | 感應時間 | 2026-03-13 19:10:00 |
+    | **`request_id`** | uniqueidentifier NULL | 非 NULL 時須唯一，供呼叫方識別重複操作，不是授權憑證 | GUID |
+    | **`gate_station_sn`** | int NULL | 客人站點的進／出站點；正常 Admin 人工進出為 NULL，不偽造站點 | 1 |
+    | **`gate_device_session_id`** | uniqueidentifier NULL | 客人操作當下的瀏覽器裝置授權；Admin 人工進出為 NULL | GUID |
+    | **`operator_id`** | nvarchar(50) NULL | 正常 Admin 人工進出的實際操作者，由登入憑證取得；usr_id 仍是被代操作會員，不要求理由 | Admin ID |
+    | **`identity_kind`** | varchar(20) NULL | `Staff`／`Student`／`IdentifiedUser` 等身分快照 | Staff |
+    | **`role_snapshot`** | nvarchar(1000) NULL | 操作當下啟用角色的 JSON，不存電話或 token | `["Admin"]` |
+    | **`operation_kind`** | varchar(30) NULL | 客人站點為 `CustomerGate`；2026-11-05 人工進出程式接入 `ManualGate`，method 為 `Manual_Open`。Device Test 開門使用 `DeviceTest`／`System_Open`，記錄 operator_id，usr_id 留空，affects_presence 為 0 | ManualGate |
+    | **`outcome`** | varchar(20) NULL | CHECK 允許 `Requested`／`Dispatched`／`Succeeded`／`Failed`／`Unknown`／`Denied` | Succeeded |
+    | **`result_code`** | varchar(80) NULL | 穩定結果代碼 | COMMAND_ACCEPTED |
+    | **`requested_at`** | datetime2(3) NULL | 後端收到操作並建立紀錄的台灣時間 | 2026-10-16 19:10:00.000 |
+    | **`responded_at`** | datetime2(3) NULL | 收到廠商結果或確定拒絕的時間 | 2026-10-16 19:10:00.125 |
+    | **`completed_at`** | datetime2(3) NULL | 此筆處理落庫完成的業務結果時間 | 2026-10-16 19:10:00.125 |
+    | **`remark`** | nvarchar(500) NULL | 非敏感異常說明，不存 Cookie／配對碼／電話 | 結果不明原因 |
+    | **`affects_presence`** | bit NULL | 1 才能作館內狀態推導事件；失敗、拒絕、Unknown、Mock 必須為 0 | 1 |
+    | **`is_simulated`** | bit NULL | 是否由 Turnstile Mock 產生；Mock 成功不等於實際進出 | 0 |
+    | **`attendance_sn`** | int NULL | 第四階段：此次開門準備對應的出席主鍵；邏輯關聯，不設外鍵 | 123 |
+    | **`reservation_sn`** | bigint NULL | 此次使用的占用；月票無占用時為 NULL；是否由本次建立另看下方旗標 | 456 |
+    | **`admission_kind`** | varchar(20) NULL | 進場為 `RegularEntry`／`PreEntry`／`Return`；課程關聯的成功離場使用 `Exit`，且 created_pending／created_reservation 均為 0；不是自由文字授權原因。`Exit` 為 2026-10-29 目標規則，程式與資料尚待驗證 | RegularEntry |
+    | **`created_pending`** | bit NULL | 本次是否新建／恢復 Pending；失敗時不得取消先前有效參加 | 1 |
+    | **`created_reservation`** | bit NULL | 本次是否新建占用；失敗只處理自己的新占用，不能釋放他次請求占用 | 1 |
+
+    **建表語法（2026-12-14 依 GymDB 已部署結構整理，供新建資料表使用）**
+
+    ```sql
+    CREATE TABLE [dbo].[device_record]
+    (
+        [device_record_sn] int IDENTITY(1,1) NOT NULL,
+        [usr_id] nvarchar(50) NULL,
+        [direction] int NULL,
+        [method] nvarchar(50) NULL,
+        [device_id] nvarchar(50) NULL,
+        [is_success] bit NULL,
+        [device_record_dt] datetime NULL,
+        [request_id] uniqueidentifier NULL,
+        [gate_station_sn] int NULL,
+        [gate_device_session_id] uniqueidentifier NULL,
+        [operator_id] nvarchar(50) NULL,
+        [identity_kind] varchar(20) NULL,
+        [role_snapshot] nvarchar(1000) NULL,
+        [operation_kind] varchar(30) NULL,
+        [outcome] varchar(20) NULL,
+        [result_code] varchar(80) NULL,
+        [requested_at] datetime2(3) NULL,
+        [responded_at] datetime2(3) NULL,
+        [completed_at] datetime2(3) NULL,
+        [remark] nvarchar(500) NULL,
+        [affects_presence] bit NULL,
+        [is_simulated] bit NULL,
+        [attendance_sn] int NULL,
+        [reservation_sn] bigint NULL,
+        [admission_kind] varchar(20) NULL,
+        [created_pending] bit NULL,
+        [created_reservation] bit NULL,
+        CONSTRAINT [PK__device_r__ACEFB3C6CBEC3690] PRIMARY KEY CLUSTERED ([device_record_sn]),
+        CONSTRAINT [CK_device_record_outcome] CHECK ([outcome] IS NULL OR ([outcome]='Denied' OR [outcome]='Unknown' OR [outcome]='Failed' OR [outcome]='Succeeded' OR [outcome]='Dispatched' OR [outcome]='Requested')),
+        CONSTRAINT [CK_device_record_roles] CHECK ([role_snapshot] IS NULL OR isjson([role_snapshot])=(1)),
+        CONSTRAINT [CK_device_record_presence] CHECK ([affects_presence] IS NULL OR [affects_presence]=(0) OR [outcome] IS NOT NULL AND [outcome]='Succeeded' AND [responded_at] IS NOT NULL AND [usr_id] IS NOT NULL AND [direction] IS NOT NULL AND ([direction]=(2) OR [direction]=(1)) AND [is_success] IS NOT NULL AND [is_success]=(1))
+    );
+    CREATE UNIQUE NONCLUSTERED INDEX [UX_device_record_request_id] ON [dbo].[device_record] ([request_id]) WHERE ([request_id] IS NOT NULL);
+    CREATE NONCLUSTERED INDEX [IX_device_record_user_response] ON [dbo].[device_record] ([usr_id], [responded_at], [device_record_sn]) INCLUDE ([direction], [outcome], [affects_presence]);
+    GO
+    ```
 
     實際變更腳本：[第二階段 device_record 擴充](spec/IO_gyms/02-開門控制與進出紀錄/sql/02-extend-device-record.sql)。館內狀態第一版由每位使用者最後一筆 `affects_presence = 1` 的成功進／出事件推導；`sdt_profile_cur_visit_at` 仍只是學生最近成功進場時間，不單獨代表目前在館內。
 
