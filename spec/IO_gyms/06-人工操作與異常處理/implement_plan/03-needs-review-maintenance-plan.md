@@ -14,6 +14,7 @@
 - 保留原出席、固定票券、占用與核銷依據；不改扣今天的票、不扣負數、不刪原 Consume，也不直接把未完成標為 Completed。
 - 證據不足繼續待確認，不能以目前在館內推定過去有出席。
 - 跨日未完成 A／B 不自動補扣；人工處理仍須原截止證據與固定資料，不能藉重設狀態繞過日期限制。
+- 2026-12-18 補充的 job 層級 `SESSION_MISSING`／`SESSION_SNAPSHOT_MISMATCH` 隔離規則見 [第五階段計畫](../../05-課程結算與背景工作/implement_plan/session-integrity-job-isolation-plan.md)。這類 job 即使沒有 item 也須先核對場次來源與已完成結果；修復後不自動重試，不以 job NeedsReview 直接推定任何學生未出席或應扣堂。
 
 ## 現況與缺口
 
