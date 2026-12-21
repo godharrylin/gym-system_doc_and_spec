@@ -6,7 +6,7 @@
 
 依據：[規格](../gym-io-behavior-spec.md)、[issue](../issue/gym-io-issues.md)。
 
-資料庫部署更新（2026-10-17）：使用者核准後已套用 [A／B 工作表 SQL](sql/01-create-class-processing.sql)，class_processing_job／class_processing_item 已建立，提交後欄位、索引及約束查核通過，兩表均為 0 筆，沒有 FK 或 rowversion。後續亦已部署占用表並通過 9 個 SQL 整合測試；建表完成不代表 Coordinator／Worker／A／B 已實作或驗收。詳見 [第四階段實作狀態](../04-出席確認與額度占用/current/implementation-status.md)。
+資料庫部署更新（2026-10-17）：使用者核准後已套用 [A／B 工作表 SQL](../../../05-課程結算與背景工作/sql/01-create-class-processing.sql)，class_processing_job／class_processing_item 已建立，提交後欄位、索引及約束查核通過，兩表均為 0 筆，沒有 FK 或 rowversion。後續亦已部署占用表並通過 9 個 SQL 整合測試；建表完成不代表 Coordinator／Worker／A／B 已實作或驗收。詳見 [第四階段實作狀態](../04-出席確認與額度占用/current/implementation-status.md)。
 
 ## 目標與範圍
 
@@ -53,11 +53,11 @@
 ### 3. 核銷表欄位與時間型別提案
 
 - 沿用 sdt_ticket_usage_log，保留實際 usage_sn 主鍵與 pass_id 關聯，不另建立扣堂表，也不把舊文件中的 pass_sn 複合主鍵草案當成實際 schema。
-- 核心擴充：attendance_sn int NULL、usage_action varchar(20) NULL、credits_before_snapshot int NULL、recorded_at datetime2(3) NULL；另預留 reversed_usage_sn int NULL 供第六階段指向原核銷。用途、完整 CREATE 與部署狀態見 [Database.md 核銷表](../../../Database.md)。
+- 核心擴充：attendance_sn int NULL、usage_action varchar(20) NULL、credits_before_snapshot int NULL、recorded_at datetime2(3) NULL；另預留 reversed_usage_sn int NULL 供第六階段指向原核銷。用途、完整 CREATE 與部署狀態見 [Database.md 核銷表](../../../../../Database.md)。
 - 不新增 credits_after_snapshot，沿用 rem_credits_snapshot；不新增核銷 idempotency_key。usage_type 保留來源欄位，usage_action 分辨 Consume／Reverse。
 - 最新確認取代先前 datetime 決策：usage_dt 與 recorded_at 均採 datetime2(3)，先更新 Database.md 再經確認套用 SQL 03，保留資料、不重建。C# 維持 DateTime，背景工作／核銷 repository 明確以 DbType.DateTime2 傳遞時間，不修改全域 Dapper 或 JSON 設定。其他表依 IO-17 待辦，後續處理時先提醒確認，不在本次批次改型。
 - 新欄位可 NULL 是為相容舊資料，無證據時不回填出席或操作類型；新課程 Consume 的四個核心值由程式要求填齊。Reverse 的增退量表示與完整更正流程在第六階段細化，不因預留欄位視為已完成。
-- [核銷欄位擴充 SQL](sql/02-extend-ticket-usage-log.sql) 與後續 [兩欄時間精度 ALTER](sql/03-align-usage-time-precision.sql) 均已於 2026-10-25 經使用者確認後套用 GymDB。共 13 欄，usage_dt／recorded_at 為 datetime2(3) NULL；原 1 筆核銷資料於毫秒精度下核對一致，其餘欄位、索引及約束不變，不回填、不刪資料、不重建。既有 JSON 與 ClassProcessing 啟用設定未修改；schema 查核及程式測試結果分別記錄於目前實作狀態。
+- [核銷欄位擴充 SQL](../../../05-課程結算與背景工作/sql/02-extend-ticket-usage-log.sql) 與後續 [兩欄時間精度 ALTER](../../../05-課程結算與背景工作/sql/03-align-usage-time-precision.sql) 均已於 2026-10-25 經使用者確認後套用 GymDB。共 13 欄，usage_dt／recorded_at 為 datetime2(3) NULL；原 1 筆核銷資料於毫秒精度下核對一致，其餘欄位、索引及約束不變，不回填、不刪資料、不重建。既有 JSON 與 ClassProcessing 啟用設定未修改；schema 查核及程式測試結果分別記錄於目前實作狀態。
 
 ### 4. 暫時性錯誤的重試
 
@@ -142,8 +142,8 @@
 
 ## 程式現況與待對齊差異（2026-10-16 更新）
 
-- [SqlTicketPassRepository](../../../../src/gym-system.Infrastructures/SqlTicketPassRepository.cs) 的一般排隊票以傳入的 `today` 為起日；現有 [票券查詢 handler](../../../../src/gym-system.Application/TicketsUseCase/Queries/GetStudentTicketPassesHandler.cs) 傳入執行當天，尚非依歷史業務時點補跑。
-- 2026-10-15 查閱時，Depleted／Expire 都套用隔天公式。2026-10-16 經使用者同意於階段 01 提前修正 [TicketActivationSchedule.GetRenewalStartDate](../../../../src/gym-system.Domain/Entities/Tickets/TicketActivationSchedule.cs)，依原因計算 Depleted 當天／Expire 隔天且不早於付款日，SQL 與記憶體 repository 已同步；本機測試通過，SQL 整合未執行，詳見 [階段 01 實作狀態](../01-會員識別與進場資格/current/implementation-status.md)。
+- [SqlTicketPassRepository](../../../../../../src/gym-system.Infrastructures/SqlTicketPassRepository.cs) 的一般排隊票以傳入的 `today` 為起日；現有 [票券查詢 handler](../../../../../../src/gym-system.Application/TicketsUseCase/Queries/GetStudentTicketPassesHandler.cs) 傳入執行當天，尚非依歷史業務時點補跑。
+- 2026-10-15 查閱時，Depleted／Expire 都套用隔天公式。2026-10-16 經使用者同意於階段 01 提前修正 [TicketActivationSchedule.GetRenewalStartDate](../../../../../../src/gym-system.Domain/Entities/Tickets/TicketActivationSchedule.cs)，依原因計算 Depleted 當天／Expire 隔天且不早於付款日，SQL 與記憶體 repository 已同步；本機測試通過，SQL 整合未執行，詳見 [階段 01 實作狀態](../01-會員識別與進場資格/current/implementation-status.md)。
 - 現有啟用日期參數不等於完整歷史還原能力；實作須核對原時點付款／資格、處理前後狀態及當前 profile 快照，不可只把 `today` 改成過去就宣稱補跑完成。
 - 第一階段已有共用生命週期服務與本機驗證，不代表本階段 A／B、背景結算或歷史補跑已實作；沒有修改資料庫或執行現場驗收。
 

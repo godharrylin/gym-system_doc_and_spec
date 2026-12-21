@@ -2,7 +2,7 @@
 
 建立日期：2026-11-04。
 狀態：討論中；不因舊 CREATE 草案存在，認定案件／稽核／沖銷功能已完成。
-依據：[第六階段規則](../impelment_rule.md)、[Database.md](../../../../Database.md)、[NeedsReview 維運討論](03-needs-review-maintenance-plan.md)。
+依據：[第六階段規則](../impelment_rule.md)、[Database.md](../../../../../../Database.md)、[NeedsReview 維運討論](03-needs-review-maintenance-plan.md)。
 
 ## 先釐清最新界線
 
@@ -10,6 +10,12 @@
 - 2026-10-29 最新 UI 決策：一般編輯僅提供受控補登離場／依證據確認回場；Pending、NeedsReview 先只檢視，不提供 Admin 任意取消出席或選擇 Cancelled。
 - NeedsReview 目前交開發／維運處理，不提供 Admin 通用恢復按鈕。
 - 因此，本檔首先決定歷史扣退堂處理的第一版交付範圍；不能將舊的 Admin 操作草案直接當成已核准的新 UI 待辦。
+
+## 2026-12-21 已確認：誤沖銷後可在同一筆出席重新扣堂
+
+- 管理員確認學生確實有出席且符合原堂資格後，可針對誤沖銷，在同一 attendance_sn 新增一筆 Consume。保留原扣堂與整筆 Reverse，記錄操作者、時間及原因。
+- 同一出席同時最多一筆未沖銷的有效扣堂。每筆扣堂只能沖銷一次，每筆誤沖銷只能恢復一次。背景、進場補結算及請求重送不得自行恢復扣堂。參見[跨堂結算計畫](../../04-出席確認與額度占用/implement_plan/01-adjacent-class-admission-plan.md)。
+- 已影響後續票券啟用或涉及反覆更正時仍須專案確認。核銷關聯與防重約束已確認，操作介面及案件稽核仍待設計。
 
 ## 仍須遵守的商業原則
 
@@ -22,6 +28,8 @@
 - 不能由普通離場流程釋放 Fixed；若確認需要撤銷固定出席，須另設受控交易，不繞過目前占用狀態驗證。
 
 ## 目前可沿用的資料與核心
+
+參見[核銷防重評估](05-ticket-usage-idempotency-assessment.md)。已確認新增重扣關聯欄位、三個篩選唯一索引及一個 CHECK，尚未部署。
 
 - sdt_att_record 保存出席，sdt_ticket_credit_reservation 保存占用，sdt_ticket_usage_log 保存核銷。
 - 核銷表已有 attendance_sn、usage_action、credits_before_snapshot、recorded_at 及預留 reversed_usage_sn；usage_sn 是實際單一主鍵，不是舊草案的複合主鍵。
@@ -42,6 +50,7 @@
 ## 預計驗證方向
 
 - 同一原 Consume 不重複退回；並行不同請求仍只退一次。
+- 同一 Reverse 的兩筆並行人工重扣只成功一次。10 堂經扣堂、沖銷、重扣後依序為 9、10、9 堂，舊請求重送不再扣堂。
 - 不符歷史資格、證據不足或影響後續啟用時不執行部分更正。
 - 失敗不留下部分退堂、占用或案件完成；原始紀錄完整保留。
 - 月票無零堂數核銷，歷史更正不改目前館內狀態。

@@ -3,7 +3,7 @@
 建立日期：2026-11-05。
 狀態：操作判斷與討論紀錄；沒有提供可執行 SQL，未修改程式、資料庫或排程設定，尚未驗收實際恢復案件。
 
-依據：[NeedsReview 維運討論](../IO_gyms/06-人工操作與異常處理/implement_plan/03-needs-review-maintenance-plan.md)、[第五階段規則](../IO_gyms/05-課程結算與背景工作/impelment_rule.md)。
+依據：[NeedsReview 維運討論](../IO_gyms/implement_plan/other/review.md)、[第五階段規則](../IO_gyms/05-課程結算與背景工作/current/implementation-status.md)。
 
 ## 適用範圍與已確認方向
 

@@ -1,5 +1,9 @@
 # Database New
 
+階段 10 維運更正新增 dbo.credit_correction_operation。operation_id 為主鍵，保存 target_sn、action、reason、operator_login、created_at、expected_before、expected_after、snapshot_hash、result_sn 與 completed_at。result_sn 使用篩選唯一索引。gym_credit_operator 角色授權查詢及更正程序。部署狀態為本機交易預覽與隔離驗證完成。[完整建表及程序](spec/IO_gyms/06-人工操作與異常處理/sql/03-credit-correction.sql)
+
+> 進出場現況與改版請從 [IO_gyms 功能入口](spec/IO_gyms/README.md) 查閱。下文指向 archive 的連結保留原設計背景。
+
 - 人員資料表 **`users`**
     - 所有角色共用的基本資料。
     - Create Table Code
@@ -360,7 +364,7 @@
     | **`sdt_att_record_create_dt`** | `datetime2(3) NOT NULL` | 實際建立時間，台灣本地時間；2026-10-17 新增於空表，沒有回填歷史。 |
     | **`sdt_att_record_upd_date`** | `datetime2(3) NOT NULL` | 資料異動時間，台灣本地時間。 |
 
-    **2026-10-29 出席時間與畫面規則（目標，尚未全數實作）：** A 以「開課＋十分鐘」截止時的館內狀態判定；截止前離場且未回館不成立出席，截止後離場保留出席。該堂進出追蹤至下課後十分鐘整點（含）；期限內離場後於期限外回館，原出席維持 `CheckOut` 與原離場時間。期限外進出不更新該堂出席狀態或簽退時間。一般成功離場／回場應沿用同一 `sdt_att_record_sn`；每位學生每個實際場次仍只有一筆出席主紀錄。人工補登於期限內可同步更新該堂 `CheckOut` 與目前館內狀態；期限外只更正目前館內狀態並留下稽核，不回寫該堂。人工更正不新增或改寫成功的 `device_record`。學生詳細頁以此表顯示出席流水號、場次時間、課程、狀態及固定票券，結算進度另查 A／B 工作與核銷，不以 `CheckIn`／`CheckOut` 推定已結算。詳見[階段 06 規則](spec/IO_gyms/06-人工操作與異常處理/impelment_rule.md)。
+    **2026-10-29 出席時間與畫面規則（目標，尚未全數實作）：** A 以「開課＋十分鐘」截止時的館內狀態判定；截止前離場且未回館不成立出席，截止後離場保留出席。該堂進出追蹤至下課後十分鐘整點（含）；期限內離場後於期限外回館，原出席維持 `CheckOut` 與原離場時間。期限外進出不更新該堂出席狀態或簽退時間。一般成功離場／回場應沿用同一 `sdt_att_record_sn`；每位學生每個實際場次仍只有一筆出席主紀錄。人工補登於期限內可同步更新該堂 `CheckOut` 與目前館內狀態；期限外只更正目前館內狀態並留下稽核，不回寫該堂。人工更正不新增或改寫成功的 `device_record`。學生詳細頁以此表顯示出席流水號、場次時間、課程、狀態及固定票券，結算進度另查 A／B 工作與核銷，不以 `CheckIn`／`CheckOut` 推定已結算。詳見[階段 06 規則](spec/IO_gyms/archive/2026-12-21/06-人工操作與異常處理/impelment_rule.md)。
     
 - 票券核銷表 **`sdt_ticket_usage_log`**
     - 學生票券的使用紀錄，Insert only
@@ -375,15 +379,16 @@
     | `usage_action` | varchar(20) NULL（2026-10-25 已新增） | Consume／Reverse；新課程核銷必填，舊資料無依據不推測回填 | Consume |
     | `usage_type` | nvarchar(50) nullable（既有） | 新課程核銷來源 Manual／Auto_Settlement；僅記來源，不作唯一防重條件。舊來源值不批次改寫 | Manual |
     | `usage_dt` | datetime2(3) NULL（2026-10-25 已轉型） | 業務時間設計：本堂結束時間；不是新進場事件時間 | 2026-03-13 20:00:00.000 |
-    | `deducted_credits` | int nullable（既有） | 新課程 Consume 由程式要求為 1；月票不建立核銷，Reverse 的增退量表示留階段 06 細化 | 1 |
+    | `deducted_credits` | int nullable（既有） | 課程 Consume 為 +1，Reverse 為 -1，後額等於前額減此值。月票不建立核銷 | 1 |
     | `credits_before_snapshot` | int NULL（2026-10-25 已新增） | 扣堂前餘額；新課程 Consume 必填，與扣後餘額核對 | 5 |
     | `rem_credits_snapshot` | int nullable（既有） | 沿用扣堂後餘額，不另外新增 credits_after_snapshot | 4 |
     | `recorded_at` | datetime2(3) NULL（2026-10-25 已轉型） | 真正處理時的台灣本地時間；新課程 Consume 必填，與 usage_dt 分開 | 2026-03-13 20:10:05.125 |
     | `reversed_usage_sn` | int NULL（2026-10-25 已新增、預留） | 第六階段 Reverse 指向原 Consume，不設外鍵；第五階段先不實作沖銷 | 456 |
+    | `reinstates_reverse_sn` | int NULL（2026-12-21 本機新增） | 人工重扣指向被恢復的 Reverse；原始扣堂及沖銷留空 | 457 |
     | `operator_id` | nvarchar(50) nullable（既有） | 操作者 ID（系統自動結算可記系統來源） | admin_01 |
     | `remark` | nvarchar(max) nullable（既有） | 備註 | 手動扣點說明 |
 
-    - Create Table（完整結構：13 欄及兩個時間欄位 datetime2(3) 已部署）
+    - Create Table（本機 GymDB 14 欄，含 2026-12-21 防重結構）
 
         以下供新建資料庫參考；GymDB 已有此表及核銷資料，5 欄擴充及 usage_dt／recorded_at 的 ALTER COLUMN 轉型均已部署，保留資料、沒有重建。除這兩欄型別外，其餘欄位維持既有定義與 NULL 設定。主鍵採明確名稱；現有 GymDB 的系統產生主鍵名稱不因此變更。
 
@@ -407,22 +412,41 @@
             recorded_at DATETIME2(3) NULL,
             -- 預留第六階段沖銷指向原核銷
             reversed_usage_sn INT NULL,
+            reinstates_reverse_sn INT NULL,
 
             CONSTRAINT PK_sdt_ticket_usage_log PRIMARY KEY (usage_sn)
         );
+        SET ANSI_NULLS, ANSI_PADDING, ANSI_WARNINGS, ARITHABORT, CONCAT_NULL_YIELDS_NULL, QUOTED_IDENTIFIER ON;
+        SET NUMERIC_ROUNDABORT OFF;
+        ALTER TABLE dbo.sdt_ticket_usage_log WITH CHECK ADD CONSTRAINT CK_usage_course_action CHECK (
+            (attendance_sn IS NULL AND usage_action IS NULL AND reversed_usage_sn IS NULL AND reinstates_reverse_sn IS NULL)
+            OR (attendance_sn IS NOT NULL AND usage_action IS NOT NULL AND (
+                (usage_action = 'Consume' AND reversed_usage_sn IS NULL AND
+                    (reinstates_reverse_sn IS NULL OR (usage_type IS NOT NULL AND usage_type = N'Manual'
+                        AND reinstates_reverse_sn > 0 AND reinstates_reverse_sn <> usage_sn)))
+                OR (usage_action = 'Reverse' AND reversed_usage_sn IS NOT NULL
+                    AND reversed_usage_sn > 0 AND reversed_usage_sn <> usage_sn AND reinstates_reverse_sn IS NULL)
+            ))
+        );
+        CREATE UNIQUE INDEX UX_usage_initial_consume ON dbo.sdt_ticket_usage_log(attendance_sn)
+            WHERE attendance_sn IS NOT NULL AND usage_action = 'Consume' AND reinstates_reverse_sn IS NULL;
+        CREATE UNIQUE INDEX UX_usage_reverse_once ON dbo.sdt_ticket_usage_log(reversed_usage_sn)
+            WHERE reversed_usage_sn IS NOT NULL;
+        CREATE UNIQUE INDEX UX_usage_reinstate_once ON dbo.sdt_ticket_usage_log(reinstates_reverse_sn)
+            WHERE reinstates_reverse_sn IS NOT NULL;
         ```
 
-        不新增 FK、CHECK、扣堂唯一約束／索引或 rowversion；新課程核銷必要值及防重由共用程式、鎖定與交易處理。
+        2026-12-21 本機已套用[防重腳本](spec/IO_gyms/06-人工操作與異常處理/sql/02-ticket-usage-guards.sql)。[部署紀錄](spec/IO_gyms/implement_plan/04-database-deployment.md)取代下列歷史防重決策。索引限制重複引用，目標是否存在及同票、同出席等跨列規則仍由程式核對。
 
     **2026-10-25 第五階段欄位部署完成：** 經使用者確認後執行 [ALTER SQL](spec/IO_gyms/05-課程結算與背景工作/sql/02-extend-ticket-usage-log.sql)，保留原 8 欄並新增 attendance_sn、usage_action、credits_before_snapshot、recorded_at 四個核心欄位，另預留 reversed_usage_sn，共 13 欄。提交前驗證新增欄位型別／允許 NULL／無預設值、原欄位定義及索引／約束不變，原 1 筆核銷資料各欄位值不變；提交後再次確認 13 欄與 1 筆資料。新欄位均為 NULL，不回填。新增時間欄位採 datetime；既有進出事件／占用／工作表 datetime2 不轉型。B 結算程式仍待實作，新課程必要值檢查及防重是程式目標，不因 schema 部署視為完成。
 
-    不新增核銷 idempotency_key，也不新增「同堂扣一次」的 UNIQUE constraint／unique index、FK、CHECK 或 rowversion。人工與 B 共用服務，依既定順序在同一交易取得相關鎖，再查 attendance_sn ＋ Consume、核對票券／占用／核銷一致性；扣堂、寫核銷、Consumed 關聯及工作完成一併提交或回滾。接受直接 SQL 或未遵守鎖定流程者可繞過防重的限制；既有主鍵、占用表冪等鍵與索引不移除。
+    2026-10-25 的原始設計僅採程式交易鎖。新增資料庫防護後仍須將扣堂、寫核銷、Consumed 關聯及工作完成一併提交或回滾。
 
     **2026-10-25 後續決策及部署：時間精度對齊完成。** 經使用者確認後執行 [時間精度 ALTER](spec/IO_gyms/05-課程結算與背景工作/sql/03-align-usage-time-precision.sql)，將同一張 sdt_ticket_usage_log 的 usage_dt、recorded_at 兩欄改為 datetime2(3)，保留小數點第三位，允許 NULL 及台灣本地時間原則不變。提交前後驗證兩欄型別／scale=3／允許 NULL，原 1 筆資料在毫秒精度下核對一致，其餘欄位、索引與約束不變；沒有重建、刪除或回填。此決策取代上方先前部署時採 datetime 的目標，歷史部署記錄仍保留。C# 維持 DateTime；背景工作及核銷 repository 已局部明確傳 DbType.DateTime2，不修改全域 Dapper 或 JSON 設定。舊資料已遺失的精度不推測補回。
 
-    **後續提醒：** 其他相關資料表的時間型別本輪不批次修改；未來處理票券、付款、會員或課表等資料表時，先提示時間精度尚待對齊，再確認欄位範圍、相依項目與資料保留方式後修改。詳見 [時間型別對齊待辦](spec/IO_gyms/issue/gym-io-issues.md#io-17-相關資料表時間精度對齊待處理時先提醒)。
+    **後續提醒：** 其他相關資料表的時間型別本輪不批次修改；未來處理票券、付款、會員或課表等資料表時，先提示時間精度尚待對齊，再確認欄位範圍、相依項目與資料保留方式後修改。詳見 [時間型別對齊待辦](spec/IO_gyms/archive/2026-12-21/issue/gym-io-issues.md#io-17-相關資料表時間精度對齊待處理時先提醒)。
 
-    原 Consume 不刪除；Reverse 沿用原出席／票券並指向原核銷，防重同樣由共用交易與程式檢查。反覆沖銷後補認依第一版規則轉人工，不藉新 request_id 重扣。詳見 [階段 05 規劃](spec/IO_gyms/05-課程結算與背景工作/impelment_rule.md)。
+    原 Consume 不刪除；Reverse 沿用原出席／票券並指向原核銷，防重同樣由共用交易與程式檢查。反覆沖銷後補認依第一版規則轉人工，不藉新 request_id 重扣。詳見 [階段 05 規劃](spec/IO_gyms/archive/2026-12-21/05-課程結算與背景工作/impelment_rule.md)。
 - 訂單表 **`orders`**
     - Create Table
         
@@ -1483,7 +1507,7 @@
 
 ## 進出站點與瀏覽器授權（第二階段資料設計）
 
-整理日期：2026-10-10。依據：[裝置配對、換機、撤銷與授權保存規劃](spec/IO_gyms/02-開門控制與進出紀錄/01-device-pairing-and-authorization-plan.md)。
+整理日期：2026-10-10。依據：[裝置配對、換機、撤銷與授權保存規劃](spec/IO_gyms/archive/2026-12-21/02-開門控制與進出紀錄/01-device-pairing-and-authorization-plan.md)。
 
 2026-10-16 已對開發／測試用 GymDB 執行經確認的冪等腳本，建立 `gate_station`、`gate_device_session`，並建立 `ENTRY_MAIN`／`EXIT_MAIN` 站點；執行後 SQL 整合測試已回滾測試資料並通過。其他環境仍須個別部署，不可因 GymDB 已完成便視為 NAS／正式環境已完成。
 
@@ -1612,7 +1636,7 @@ GO
 
 ## 出席與扣堂更正資料設計（第六階段）
 
-整理日期：2026-10-15。同步日期：2026-10-16。相關規劃：[人工操作與異常處理](spec/IO_gyms/06-人工操作與異常處理/impelment_rule.md)。本節與階段 06 已同步更正、恢復及第一版界線；本輪僅對齊說明，不修改下列 CREATE 語法，也未執行 SQL。
+整理日期：2026-10-15。同步日期：2026-10-16。相關規劃：[人工操作與異常處理](spec/IO_gyms/archive/2026-12-21/06-人工操作與異常處理/impelment_rule.md)。本節與階段 06 已同步更正、恢復及第一版界線；本輪僅對齊說明，不修改下列 CREATE 語法，也未執行 SQL。
 
 **文件狀態：僅新增資料表說明及 CREATE 語法，未執行 SQL、未修改 GymDB，也未實作更正流程。** 不可直接對已有同名物件的資料庫重跑；正式 migration 前須核對實際 schema、既有資料、型別及約束，不刪表重建。
 
@@ -1822,7 +1846,7 @@ GO
 
 ## 課程出席背景工作資料設計（第四／第五階段）
 
-整理日期：2026-10-16。使用者已同意新增 `class_processing_job` 與 `class_processing_item`。相關規劃：[出席確認與額度占用](spec/IO_gyms/04-出席確認與額度占用/impelment_rule.md)、[課程結算與背景工作](spec/IO_gyms/05-課程結算與背景工作/impelment_rule.md)。
+整理日期：2026-10-16。使用者已同意新增 `class_processing_job` 與 `class_processing_item`。相關規劃：[出席確認與額度占用](spec/IO_gyms/archive/2026-12-21/04-出席確認與額度占用/impelment_rule.md)、[課程結算與背景工作](spec/IO_gyms/archive/2026-12-21/05-課程結算與背景工作/impelment_rule.md)。
 
 **資料庫狀態：2026-10-17 使用者核准後，以下兩張工作表已在開發 GymDB 建立並提交，欄位及索引已唯讀查核；背景工作程式仍未實作。** 這兩張表保存工作進度，不取代出席表、額度占用表或扣堂紀錄。部署至其他環境前仍須核對同名物件及關聯欄位，不刪表重建。
 
@@ -1851,7 +1875,7 @@ GO
 | `class_start_at` | `datetime2(3)` | 否 | 原場次開始時間快照 |
 | `class_end_at` | `datetime2(3)` | 否 | 原場次結束時間快照；課程造成耗盡時供業務 ended_at 使用 |
 | `instructor_id` | `nvarchar(50)` | 否 | 該場次老師 ID 快照；部署前核對既有老師識別欄位 |
-| `scheduled_at` | `datetime2(3)` | 否 | 原應執行時間：A＝開始＋十分鐘，B＝結束＋十分鐘；重試不覆寫 |
+| `scheduled_at` | `datetime2(3)` | 否 | 原應執行時間。A＝開始＋十分鐘。階段 06 起相鄰 B＝結束，其餘 B＝結束＋十分鐘。重試不覆寫 |
 | `processing_attempts` | `int` | 否 | 成功取得工作執行權的累計次數，初值 0；輪詢但未取得執行權不增加 |
 | `next_attempt_at` | `datetime2(3)` | 是 | 下次可自動嘗試時間；人工待確認不得只靠此欄位自動重跑 |
 | `lease_owner` | `nvarchar(100)` | 是 | 持有執行權的服務實例／Worker 識別，不保存密碼或 token |
@@ -1950,7 +1974,7 @@ CREATE TABLE dbo.class_processing_job
     CONSTRAINT CK_class_processing_job_schedule
         CHECK (class_end_at > class_start_at
                AND ((phase = 'A' AND scheduled_at = DATEADD(MINUTE, 10, class_start_at))
-                 OR (phase = 'B' AND scheduled_at = DATEADD(MINUTE, 10, class_end_at)))),
+                 OR (phase = 'B' AND scheduled_at IN (class_end_at, DATEADD(MINUTE, 10, class_end_at))))),
     CONSTRAINT CK_class_processing_job_lease
         CHECK ((processing_state = 'Running' AND lease_owner IS NOT NULL
                 AND lease_token IS NOT NULL AND lease_expires_at IS NOT NULL)
@@ -2038,7 +2062,7 @@ GO
 
 ## 堂票額度占用資料設計（第四階段）
 
-整理日期：2026-10-17。**占用表已部署至開發 GymDB，18 個欄位、1 個主鍵及 3 個唯一防線經查核符合本節定義，沒有 CHECK、外鍵或 rowversion。** 詳細狀態轉換、冪等鍵及開門前後交易見 [額度占用設計](spec/IO_gyms/04-出席確認與額度占用/credit-reservation-design.md)；完整 [建表腳本](spec/IO_gyms/04-出席確認與額度占用/sql/01-create-credit-reservation.sql) 已依先預覽再執行的要求套用。Repository 的 9 個 SQL 整合測試通過，非第四階段全流程或硬體驗收。
+整理日期：2026-10-17。**占用表已部署至開發 GymDB，18 個欄位、1 個主鍵及 3 個唯一防線經查核符合本節定義，沒有 CHECK、外鍵或 rowversion。** 詳細狀態轉換、冪等鍵及開門前後交易見 [額度占用設計](spec/IO_gyms/archive/2026-12-21/04-出席確認與額度占用/credit-reservation-design.md)；完整 [建表腳本](spec/IO_gyms/04-出席確認與額度占用/sql/01-create-credit-reservation.sql) 已依先預覽再執行的要求套用。Repository 的 9 個 SQL 整合測試通過，非第四階段全流程或硬體驗收。
 
 ### `dbo.sdt_ticket_credit_reservation`：堂票暫占與固定占用
 

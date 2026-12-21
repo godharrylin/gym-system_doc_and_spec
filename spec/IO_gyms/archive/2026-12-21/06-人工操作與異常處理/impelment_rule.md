@@ -118,7 +118,7 @@ A／B 啟用另見第五階段的 [背景工作啟用與運行驗證討論](../0
 
 ### 4. 更正案件、稽核與交易
 
-- 沿用 sdt_att_record 與 sdt_ticket_usage_log，新增 sdt_att_correction 保存申請／進度，及 sdt_att_record_audit_log 保存出席變動前後快照；欄位、CREATE 與實作限制見 [Database.md](../../../Database.md)。只有文件設計，不代表 GymDB 已建表。
+- 沿用 sdt_att_record 與 sdt_ticket_usage_log，新增 sdt_att_correction 保存申請／進度，及 sdt_att_record_audit_log 保存出席變動前後快照；欄位、CREATE 與實作限制見 [Database.md](../../../../../Database.md)。只有文件設計，不代表 GymDB 已建表。
 - 申請進度可更新，實際出席變動另新增不可覆寫的稽核；保存原因、依據、真實操作者、業務時點與實際處理時間，原 Consume／成功進出紀錄不刪除。
 - 出席、占用／額度、Consume／Reverse、出席稽核及案件完成標記須一致提交；同一次請求不得重複執行，同一原 Consume 不得重複沖銷。
 - 既有表的結算狀態、撤銷表示法、唯一性與並行控制仍待技術設計；不把兩張新表的 CREATE 當作更正功能已完成。

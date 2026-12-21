@@ -4,7 +4,7 @@
 確認日期：2026-11-04。
 實作更新：2026-11-05。
 狀態：前後端已實作，指定自動測試、型別檢查與前端 build 通過；待真實登入、瀏覽器／硬體驗收。沒有變更 schema 或啟用旗標。詳見 [目前實作狀態](../current/manual-check-io-implementation-status.md)。
-依據：[第六階段規則](../impelment_rule.md)、[Database.md](../../../../Database.md)。
+依據：[第六階段規則](../impelment_rule.md)、[Database.md](../../../../../../Database.md)。
 
 ## 已確認的行為
 

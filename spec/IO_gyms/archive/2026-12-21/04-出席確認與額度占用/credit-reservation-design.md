@@ -2,7 +2,7 @@
 
 更新日期：2026-10-17。狀態：出席 ALTER、兩張工作表與占用表均已部署。使用者已確認預參加後的改課／取消處理，已接入排課交易；進出場／A 仍在編寫與驗證。最新 SQL 測試清理查到 4 筆 B 工作殘留，依協作規則暫停相關實作並詢問使用者。最新證據與完成範圍見 [實作狀態](current/implementation-status.md)。
 
-依據：[階段規則](impelment_rule.md)、[Database.md](../../../Database.md)、[SQL 草稿](sql/01-create-credit-reservation.sql)。不設外鍵、不使用 rowversion。
+依據：[階段規則](impelment_rule.md)、[Database.md](../../../../../Database.md)、[SQL 草稿](../../../04-出席確認與額度占用/sql/01-create-credit-reservation.sql)。不設外鍵、不使用 rowversion。
 
 ## 資料責任
 
@@ -39,7 +39,7 @@
 | `reason_code` | `varchar(60)` | 是 | Released／NeedsReview 必填原因代碼 |
 | `reason_message` | `nvarchar(1000)` | 是 | Released／NeedsReview 必填原因；不放憑證、電話、完整 exception |
 
-2026-10-30 已將來源改為 `source_type`＋`source_key`，詳細欄位與遷移查核見 [Database.md](../../../Database.md)。程式按種類解析並核對來源的學生與出席；`idempotency_key` 仍只用來防止同操作重複建立。GymDB 已移除舊欄位，舊版 API 不可再連接此資料庫；新版程式的 SQL 整合測試 50／50 通過，實際 API 啟動與現場驗收未執行。
+2026-10-30 已將來源改為 `source_type`＋`source_key`，詳細欄位與遷移查核見 [Database.md](../../../../../Database.md)。程式按種類解析並核對來源的學生與出席；`idempotency_key` 仍只用來防止同操作重複建立。GymDB 已移除舊欄位，舊版 API 不可再連接此資料庫；新版程式的 SQL 整合測試 50／50 通過，實際 API 啟動與現場驗收未執行。
 
 所有時間由後端 IClock 寫入台灣本地時間，例如 `2026-10-17 19:10:00.125`，不使用 GETDATE／SYSDATETIME 預設值推測時區。pass_sn、attendance_sn、usage_sn 及 processing_item_sn 型別依目前查核資料設計，部署前仍須唯讀重驗；沒有外鍵不代表可以不驗證關聯。
 
@@ -117,6 +117,6 @@ B 的扣剩餘堂數與 Fixed → Consumed 同一交易；更新票券必須帶�
 4. 測月票零占用、截止整點、成功回應與 DB 提交交錯、Unknown／同時事件待確認、A 重跑與重啟補跑、相鄰堂前置未完成只暫停該學生。
 5. 已新增 Domain `ClassAttendanceProcessing/CreditReservation.cs`、`CreditReservationData.cs` 與 `CreditReservationTests`。限定此測試類別的 dotnet test 通過 41／41、exit code 0、耗時 10.06 秒，測試所需編譯未辨識到 warning／error；包含原 10 個 CHECK 的非法快照與各狀態重建。非全專案獨立 build 或全部測試，也非 SQL 並行／硬體驗收。完整日誌：`C:\Users\HarryLin\AppData\Local\Temp\gym-credit-reservation-b7e96izj\test.log`。靜態核對已確認 SQL 與 Database.md 定義一致，占用表沒有 CHECK，保留 1 個 PK 與 3 個唯一防線。
 6. 第一批 Repository／服務的 61／61 單元測試與後續 9／9 真正 SQL 測試均通過（最新紀錄見 current 狀態檔）；上列 41／41 是集中驗證批次的紀錄。尚未完成進出場／A／Worker 串接或硬體驗收。
-7. 2026-10-17 已套用 [既有出席 ALTER](sql/02-align-attendance.sql)、[工作表 SQL](../05-課程結算與背景工作/sql/01-create-class-processing.sql) 及後續 [占用表 SQL](sql/01-create-credit-reservation.sql)，均已提交並查核。出席原為空表，沒有刪除或猜測回填；SQL 測試建立的資料已按擁有者核對清理。
+7. 2026-10-17 已套用 [既有出席 ALTER](../../../04-出席確認與額度占用/sql/02-align-attendance.sql)、[工作表 SQL](../../../05-課程結算與背景工作/sql/01-create-class-processing.sql) 及後續 [占用表 SQL](../../../04-出席確認與額度占用/sql/01-create-credit-reservation.sql)，均已提交並查核。出席原為空表，沒有刪除或猜測回填；SQL 測試建立的資料已按擁有者核對清理。
 8. 預參加後的改課／取消已由使用者確認：取消釋放暫占並取消 Pending，改時間保留且跟隨新截止；原事件保留。IScheduleAttendanceSynchronizer 已接入兩個 handler，同交易處理，固定占用異常會拒絕直接釋放。
 9. 改課 SQL 測試的清理程式只追蹤 A，漏掉自動建立 B，最新查到 job_sn 12、20、29、37 四筆測試殘留；未自行刪除，已暫停。這是測試清理缺陷，不改成正式流程刪除 B 歷史。

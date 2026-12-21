@@ -92,7 +92,7 @@
 
 緩衝期暫占 → 截止前離場未回來釋放 → A 固定占用 → B 扣堂，商業流程已確認。
 
-占用存放、票券變更時的暫占移轉、唯一性及交易的具體設計見 [額度占用設計](credit-reservation-design.md)，占用表 SQL 見 [建表腳本](sql/01-create-credit-reservation.sql)。2026-10-17 已完成出席 ALTER、工作表及後續占用表部署；截止事件協調／歷史還原仍待實作，不能將建表視為 A 完成。
+占用存放、票券變更時的暫占移轉、唯一性及交易的具體設計見 [額度占用設計](credit-reservation-design.md)，占用表 SQL 見 [建表腳本](../../../04-出席確認與額度占用/sql/01-create-credit-reservation.sql)。2026-10-17 已完成出席 ALTER、工作表及後續占用表部署；截止事件協調／歷史還原仍待實作，不能將建表視為 A 完成。
 
 2026-10-17 補充決策：占用表的 10 個 CHECK 改由 `CreditReservationData.Validate()` 集中檢查，建立／轉態／讀取重建共用；保留主鍵及 3 個唯一防線，不調整其他表 CHECK。Repository 已加入交易重驗及取得 INSERT 主鍵後的自指檢查，通過 9 個 SQL 整合測試；占用表直接依無 CHECK 定義建立，未對 GymDB 執行 DROP CONSTRAINT。
 
