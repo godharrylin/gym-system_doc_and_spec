@@ -1,5 +1,7 @@
 # Database New
 
+2026-12-22 測試機 qwerserver 的 GymDBTest 預設及 136 個字串欄位已調整為 Chinese_Taiwan_Stroke_CI_AS。25 表資料及編號核對一致，MULTI_USER／ONLINE，CHECKDB 通過。此為排序規則變更，核銷防重及維運更正物件仍依各自環境部署紀錄核對。
+
 階段 10 維運更正新增 dbo.credit_correction_operation。operation_id 為主鍵，保存 target_sn、action、reason、operator_login、created_at、expected_before、expected_after、snapshot_hash、result_sn 與 completed_at。result_sn 使用篩選唯一索引。gym_credit_operator 角色授權查詢及更正程序。部署狀態為本機交易預覽與隔離驗證完成。[完整建表及程序](spec/IO_gyms/06-人工操作與異常處理/sql/03-credit-correction.sql)
 
 > 進出場現況與改版請從 [IO_gyms 功能入口](spec/IO_gyms/README.md) 查閱。下文指向 archive 的連結保留原設計背景。

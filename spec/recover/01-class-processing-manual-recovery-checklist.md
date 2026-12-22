@@ -120,3 +120,11 @@ Unknown 開門結果、事件時間衝突、角色／歷史資格不足、固定
 - 沒有撰寫或執行恢復 SQL／工具，沒有修改重試程式或任何工作資料。
 - 本輪只將既有判斷步驟落文件；實際恢復腳本的欄位操作、交易鎖定、紀錄方式與驗證案例仍待後續設計。
 - 跨日、歷史更正或核銷不一致不因本文件而變成可自動恢復。
+
+## 2026-12-22 個案：A 已略過且無出席的 B 收尾草案
+
+- [07-gymdbtest-skipped-a-settlement-closeout.sql](07-gymdbtest-skipped-a-settlement-closeout.sql) 僅限 GymDBTest 的 Item 59、67、79，原 A 為 Skipped／NOT_PRESENT_AT_CUTOFF、A/B 起迄快照符合原場次、沒有實際出席或 A 來源占用歷史，才將 B 改為 Skipped／NO_CONFIRMED_ATTENDANCE。此為無扣堂的個案收尾，不是一般跨日恢復或補認出席工具。
+- 預設 `@apply=0`，交易內輸出前後結果後回滾；確認後由維運自行改為 1。正式提交前停止所有連至該資料庫的 backend，保存 SSMS 輸出，並核對備份。保留原次數及執行時間，原狀態、原因、說明及 updated_at 保存於新 result_message；不更新整堂 job、票券、出席、占用、核銷或門禁。
+- Item 3、4 因已知 A/B 開課快照不一致不納入；64、68、75、82 因出席／占用及歷史證據仍待確認不納入。只完成這三筆不代表該學生全部前置異常已解除。
+- 本機 tempdb 連線暫存表驗證 8 個情境通過、exit code 0、1.22 秒：預覽回滾、快照異動拒絕、實際出席拒絕、孤立占用拒絕、租約拒絕、稽核訊息超長拒絕、僅提交三筆且其他 item/job 不變、重複執行拒絕。暫存表只模擬本腳本所用欄位及 item 完成時間約束，不等同測試機完整結構驗收。日誌：`C:\Users\HarryLin\AppData\Local\Temp\gym-credit-precision\closeout-79basnbc\full.log`。
+- 尚未連線或提交到測試機；尚待使用者預覽及其餘個案的歷史資料確認。

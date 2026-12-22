@@ -71,3 +71,11 @@
 - 持久化操作者／修改歷史、退款與部分取消。
 
 列表查詢不啟用下一張票，排程完成前可能短暫顯示 UnActive，這是已接受的過渡行為。
+
+## 2026-12-22 詳細頁 Edit Profile 串接
+
+- 詳細頁姓名／電話儲存改用 StudentMemberListUseCase.update，呼叫既有 PATCH /api/v1/students/{studentId}。
+- API 成功後同步 AdminPage 的 selectedStudent，詳細頁重新載入時使用新姓名與電話；失敗沿用彈窗錯誤顯示並保留輸入。
+- 此項完成詳細頁個人資料編輯串接，其他詳細頁整合不由此推定完成。
+- 本次驗證：npm run typecheck、npm run build 通過；npm run test:students 6 項通過（含 PATCH 204 與重複電話 409）。Node MockTimers 有實驗性 API 警告。
+- 尚未執行瀏覽器端到端人工驗收或部署。
