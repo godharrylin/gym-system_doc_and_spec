@@ -4,6 +4,12 @@
 -- @apply=1 commits exactly three item updates. No job, ticket, attendance,
 -- reservation, usage or gate rows are modified. Save the result sets locally.
 -- Excluded: items 3/4 (A/B time mismatch), 64/68/75/82 (attendance review).
+-- Revised after SSMS error 4083: count UPDATE OUTPUT, not @@ROWCOUNT.
+-- Refuse an existing user transaction before any table-variable INSERT; disable
+-- implicit transactions so preview/commit cannot leave an outer transaction open.
+IF @@TRANCOUNT <> 0
+    THROW 51401, 'Use a new session without an existing transaction.', 1;
+SET IMPLICIT_TRANSACTIONS OFF;
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 SET ANSI_NULLS ON;
@@ -32,9 +38,6 @@ INSERT @targets VALUES
 
 IF DB_NAME() <> N'GymDBTest'
     THROW 51400, 'Wrong database: select GymDBTest before running.', 1;
-IF @@TRANCOUNT <> 0
-    THROW 51401, 'Use a new session without an existing transaction.', 1;
-
 BEGIN TRY
     BEGIN TRANSACTION;
     EXEC @lockResult = sys.sp_getapplock
@@ -103,14 +106,24 @@ BEGIN TRY
     IF EXISTS (SELECT 1 FROM @messages WHERE DATALENGTH(message)>2000)
         THROW 51405, 'Audit message would exceed nvarchar(1000); no changes applied.', 1;
 
+    DECLARE @updated table (item_sn bigint PRIMARY KEY);
     UPDATE i
     SET processing_state='Skipped', result_code='NO_CONFIRMED_ATTENDANCE',
         result_message=m.message, completed_at=@now, updated_at=@now
+    OUTPUT inserted.item_sn INTO @updated(item_sn)
     FROM dbo.class_processing_item i
     JOIN @targets t ON t.item_sn=i.item_sn AND t.job_sn=i.job_sn AND t.user_id=i.user_id
     JOIN @messages m ON m.item_sn=i.item_sn;
-    IF @@ROWCOUNT<>3
+    IF (SELECT COUNT(*) FROM @updated)<>3
+       OR EXISTS (SELECT item_sn FROM @targets EXCEPT SELECT item_sn FROM @updated)
         THROW 51406, 'Unexpected update count. All updates rolled back.', 1;
+
+    IF (SELECT COUNT(*) FROM dbo.class_processing_item i
+        JOIN @targets t ON t.item_sn=i.item_sn AND t.job_sn=i.job_sn AND t.user_id=i.user_id
+        JOIN @messages m ON m.item_sn=i.item_sn
+        WHERE i.processing_state='Skipped' AND i.result_code='NO_CONFIRMED_ATTENDANCE'
+          AND i.result_message=m.message AND i.completed_at=@now AND i.updated_at=@now)<>3
+        THROW 51408, 'Updated rows did not retain expected state. All updates rolled back.', 1;
 
     SELECT N'AFTER_IN_TRANSACTION' AS stage,i.*
     FROM dbo.class_processing_item i JOIN @targets t ON t.item_sn=i.item_sn

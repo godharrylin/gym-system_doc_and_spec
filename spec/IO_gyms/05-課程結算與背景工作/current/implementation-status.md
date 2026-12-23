@@ -1,32 +1,35 @@
 # 05-課程結算與背景工作｜現況
 
-階段 08 的 SQL 結算排程與模板共用最小換場間隔。相鄰上限為 10 分鐘。
+更新日期 2026-12-23。[跨功能規則](../../current/README.md) · [環境部署狀態](../../current/deployment-status.md) · [改版進度](../../implement_plan/README.md)
 
-2026-12-21 [改版階段 06](../../implement_plan/06-settlement-processing.md) 進行中。相鄰 B 排在下課當下，其他 B 維持下課加 10 分鐘後。僅前者含排定時間。異動課表時重排未開始的前堂 B。已確認出席、前堂正常等待者可檢查獨立額度或取得續票所需的個人 B 編號。門禁請求尚未自動執行個人 B。背景服務設定未變。[改版前狀態](../../archive/2026-12-21/06-pre-settlement/implementation-status.md)
+## 工作與時間
 
-[跨功能規則](../../current/README.md) · [改版進度](../../implement_plan/README.md) · [歷史驗證紀錄](../../archive/2026-12-21/05-課程結算與背景工作/current/implementation-status.md)
+- A 出席確認在超過開課加 10 分鐘後到期，依原截止時的成功進出與票券資格確認，堂票固定一堂占用。
+- B 結算依同日下一堂有效實際場次判定。間隔 5 至 10 分鐘（含）時，從本堂下課當下到期；非相鄰或當日最後一堂，在超過下課加 10 分鐘後到期。
+- 到期後按個人處理。B 使用固定出席與原票券，堂票扣 1、寫 Consume 並將原占用轉為 Consumed；月票完成結算且無堂數核銷。B 只結算原票，續票由後續資格流程處理。
+- 相鄰 B 的 scheduled_at 為 class_end_at，其他 B 為 class_end_at 加 10 分鐘。CK_class_processing_job_schedule 同時允許兩種 B 時間，A 為 class_start_at 加 10 分鐘。
+- 同一學生下一堂 A 等前堂 B 完成。等待前置工作只阻擋該學生，其他學生依進度繼續。
 
-## 2026-12-18 補充：場次資料異常的 job 隔離（本機實作，未部署）
+## 改課與回場
 
-- Coordinator 遇到場次缺失或開始／結束快照不符時，將持有租約的 job 以 `SESSION_MISSING`／`SESSION_SNAPSHOT_MISMATCH` 持久化為 `NeedsReview`，保存 job、場次、phase 及兩組時間（場次缺失時只保存 job 時間），清除租約並繼續同一 tick 的其他 job。沒有自動覆寫場次、出席、item 或票券。其他未辨識例外仍依原處理方式回滾並記錄錯誤。
-- 進場準備遇到該場次的 job 資料異常時回覆 `CLASS_SESSION_REVIEW` 與「場次資料待維運處理」；學生出席紀錄在 item 尚未完成／尚不存在時，也顯示 job 層級的待處理原因，已完成／已略過 item 的歷史結果不被覆蓋。
-- 新增唯讀維運查詢 `doc/spec/recover/06-class-processing-job-integrity-readonly.sql`，可列出沒有 item 的 job 異常；日誌每次隔離時以結構化欄位記錄一次。尚無獨立告警推送或 job 層級 Admin 介面。
-- job 初始化階段遇到既有錯誤政策認定的暫時性 SQL 錯誤時，先回滾原交易；若可重新取得鎖，將該 job 設為 `Failed` 並排定至少 60 秒後重試，再繼續其他 job。若整個 tick 失敗（例如資料庫不可寫），背景服務逐次延長等待，最多 60 秒。沒有把 job 一般處理次數誤當成連續技術故障次數，也沒有改動 item 的三次／十五秒規則。新 Coordinator 單元案例累計 2／2 通過。
-- 尚無獨立告警推送；可由結構化日誌與唯讀 SQL 查詢定位 job。受控恢復仍須按第六階段規則查證，不能因 job 轉 `NeedsReview` 就視為事件結案。
+前堂 B 尚未開始時，新增、移動或取消下一堂會重算受影響的前堂 B。背景開始整堂 B 或任一個人 B 開始後，全班沿用原安排，已完成明細保留。下課即到期的前堂 B 已開始後，即使取消或移走下一堂，前堂自助回場仍關閉，取物由工作人員協助。一般相鄰進場歸下一堂，見跨功能規則。
 
-以下保留 2026-10-25 的歷史狀態與當時驗證紀錄，不將其視為上述新改動的驗收結果。
+## 進場補結算與防重
 
-更新日期：2026-10-25。狀態：B 結算核心及 A／B 串接已實作，本機指定範圍驗證通過；時間精度阻擋已解除。ClassProcessing 仍未啟用，未完成真實設備／現場驗收；第六階段人工入口不在此處宣告完成。
+- 已串接設備及櫃台開門。前堂正常等待且有獨立可用額度者可直接準備下一堂。需要已付款續票時，個人補結算只取得已到期、可處理的 Pending 明細。
+- 已由背景取得的個人工作在交易外等待，與準備、鎖等待及重讀共用單次 3 秒上限。期限內完成則重驗原場次、截止、身分、在館、票券及設備權。逾時拒絕開門，提示稍後重輸電話。
+- 前堂 B 獨立提交，後續續票或開門失敗仍保留已提交的扣堂。重送以出席核銷及占用關聯驗證結果。
+- 原扣、合法沖銷及合法恢復歷史沿用既有結果，矛盾轉人工。核銷防重索引、欄位及 CHECK 的部署逐環境核對。
 
-## 已實作與已驗證範圍
+## 故障與維運
 
-- 新增共用 ClassSettlementService 與 SQL 核銷 repository：固定出席／原票券／占用核對，堂票扣 1 堂、核銷、Consumed 關聯；月票不寫零堂數核銷。
-- Coordinator 接入 B：工作依到期順序處理，每學生獨立交易；B 不啟用下一張票，耗盡業務時間為本堂結束。
-- 在執行前持久化 Running 與嘗試次數；暫時錯誤最多 3 次，重試至少間隔 15 秒；等待前置工作不耗用技術重試次數。跨日未完成工作轉人工。
-- 程式依出席關聯及核銷紀錄防重。2026-12-21 本機 GymDB [改版階段 04](../../implement_plan/04-database-deployment.md) 已新增 reinstates_reverse_sn、三個篩選唯一索引及 CK_usage_course_action。
-- 2026-12-21 [改版階段 05](../../implement_plan/05-settlement-idempotency.md) 已支援多筆歷史。原扣及人工恢復扣 1，沖銷退 1。合法歷史沿用既有結果，矛盾轉人工。個人 B 可獨立處理到期 Pending，不接手 Running。指定 SQL 測試 60 筆通過。尚未串接進場補結算或新增人工重扣入口。[改版前狀態](../../archive/2026-12-21/05-pre-settlement/implementation-status.md)
-- 進場回覆區分上一堂處理中、待確認及尚未結算；前端顯示處理中提示，沿用明確 API 結果後清空電話、結束 loading，不新增結算輪詢或自動重送。
-- 已完成核銷表 5 欄 ALTER 部署，另經使用者確認以 SQL 03 將 usage_dt／recorded_at 轉為 datetime2(3)。提交前後核對原 1 筆資料在毫秒精度下不變，其他欄位／索引／約束不變，沒有重建或回填。既有 JSON 與 ClassProcessing 啟用設定未修改。
-- 新增局部 ClassProcessingSqlParameters：工作查詢／租約／嘗試時間、核銷業務／實際時間參數明確以 DbType.DateTime2 傳送；不調整全域 Dapper 型別映射及 JSON handler。
+- 工作執行前保存 Running 與嘗試次數，個人暫時錯誤最多 3 次，重試至少相隔 15 秒；等待前置工作保留嘗試額度。跨日未完成交人工。
+- 場次缺失或開始／結束快照不符時，工作以 SESSION_MISSING 或 SESSION_SNAPSHOT_MISMATCH 轉為 NeedsReview，保存時間證據並清除租約。門禁提示場次待確認。
+- 初始化的暫時性錯誤可排定至少 60 秒後重試。背景服務在整輪失敗後延長等待，最多 60 秒。維運可使用 doc/spec/recover/06-class-processing-job-integrity-readonly.sql 查詢。
+- 既有 NeedsReview 的處理需核對原資料及證據，依受控維運流程辦理。
 
-超過回場期限後才結算。個人 B 依已固定原票扣堂，月票不寫零堂數核銷。尚未完成的部署與實機項目見[獨立議題](../../implement_plan/other/README.md)。
+## 驗證與部署
+
+階段 05、06、07、09 分別保存防重、改課、門禁串接及整合案例的驗證紀錄。2026-12-22 占用毫秒精度回歸另見[出席現況](../../04-出席確認與額度占用/current/implementation-status.md)。實體門機、各環境啟用與資料庫部署以環境表及階段 09 紀錄核對。
+
+[本次整理前狀態](../../archive/2026-12-23/document-consistency/05-課程結算與背景工作/current/implementation-status.md) 保存先前時點的實作及驗證過程。

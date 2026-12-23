@@ -2,6 +2,8 @@
 
 2026-12-21 已實作維運專用堂票更正指令及專用 SQL 角色。安裝腳本已預覽回滾，採用前須完成目標庫部署與帳號授權。[階段 10 交付範圍](../../implement_plan/10-manual-correction.md)。
 
+環境部署及未完成的實際維運帳號驗證見[部署狀態](../../current/deployment-status.md)。一般館內狀態更正與歷史核銷更正各自依證據與權限辦理。
+
 [跨功能規則](../../current/README.md) · [改版進度](../../implement_plan/README.md) · [歷史驗證紀錄](../../archive/2026-12-21/06-人工操作與異常處理/current/manual-check-io-implementation-status.md)
 
 - Students & Members 的人工操作按鈕已啟用，開啟 Manual Check-I/O 彈窗，顯示學生姓名與電話；進／出不預選、沒有理由欄位。

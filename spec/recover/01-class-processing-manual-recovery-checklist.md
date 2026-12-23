@@ -128,3 +128,26 @@ Unknown 開門結果、事件時間衝突、角色／歷史資格不足、固定
 - Item 3、4 因已知 A/B 開課快照不一致不納入；64、68、75、82 因出席／占用及歷史證據仍待確認不納入。只完成這三筆不代表該學生全部前置異常已解除。
 - 本機 tempdb 連線暫存表驗證 8 個情境通過、exit code 0、1.22 秒：預覽回滾、快照異動拒絕、實際出席拒絕、孤立占用拒絕、租約拒絕、稽核訊息超長拒絕、僅提交三筆且其他 item/job 不變、重複執行拒絕。暫存表只模擬本腳本所用欄位及 item 完成時間約束，不等同測試機完整結構驗收。日誌：`C:\Users\HarryLin\AppData\Local\Temp\gym-credit-precision\closeout-79basnbc\full.log`。
 - 尚未連線或提交到測試機；尚待使用者預覽及其餘個案的歷史資料確認。
+
+### 同日補充：SSMS 連線恢復後的 4083
+
+- 使用者在測試機以 `@apply=1` 執行初版腳本時，第 112 行 `@@ROWCOUNT` 拋出 4083。回報的 Item 59、67、79 仍為原 NeedsReview／CROSS_DAY_WORK_REVIEW、completed_at=NULL，未觀察到收尾結果；同批診斷回報交易數 0、XACT_STATE 1，不能直接據此認定連線狀態正常，建議新建查詢視窗核對。
+- 07 腳本已改為 `UPDATE OUTPUT inserted.item_sn INTO @updated`，核對筆數、目標集合及實際更新後內容，不再讀取 `@@ROWCOUNT`。在任何 table-variable INSERT 之前拒絕已有交易，並關閉隱含交易，避免額外外層交易導致 COMMIT 只減少層數或預覽留下交易。
+- 修正版本機 tempdb 暫存表 9 個情境通過、exit code 0、1.80 秒；含原先 8 個情境及原連線啟用隱含交易時的預覽交易清理。日誌：`C:\Users\HarryLin\AppData\Local\Temp\gym-credit-precision\closeout-sc4syo9_\full.log`。未實際模擬 NAS 連線中斷／SSMS 自動重連；亦未連線測試機代執行。
+- 使用者須重新載入修正版檔案，於新的 SSMS 連線先確認沒有使用者交易，再以 0 預覽、確認後以 1 正式執行；已改成 Skipped 的項目不得重設後重跑。
+
+## 2026-12-22 後續：取消兩堂測試參加、釐清場次 1
+
+- 使用者回報 07 的三筆已變成 Skipped，backend 已再次啟動；這是使用者環境結果，未由本機連線驗證，亦不代表其他異常或新版映像已驗收。
+- 使用者明確選擇取消測試學生在 12/21 場次 11、9 的測試資料。[08-gymdbtest-cancel-two-test-classes.sql](08-gymdbtest-cancel-two-test-classes.sql) 預設回滾預覽；精確核對原值後，四筆 Item 64/68/75/82 記為 Skipped／TEST_DATA_CANCELLED、Pending 出席 12 改 Cancelled、Reserved 占用 10 改 Released。這是撤銷測試參加，不宣稱原截止未在館；保存原紀錄、舊原因及處理人，不改堂數、job、profile、門禁或其他歷史，不刪資料。沒有自動回填或重新執行跨日 A/B。
+- 08 取得原出席協調鎖及學生 profile 鎖，再核對票券歸屬、租約、課表快照、出席與占用狀態、額外／孤立占用和既有核銷；用 OUTPUT 核對四筆 item、一筆出席、一筆占用，完成前重查狀態及票券餘額。真正固定、已扣堂、資料異動或額外紀錄均停止，須另查，不擴大成自動沖銷。
+- 本機 tempdb 連線暫存表 11 個情境通過，exit code 0、2.45 秒；涵蓋預覽全回滾、已確認出席／固定占用／既有核銷／票券歸屬變動／租約／額外出席／孤立占用拒絕、釋放後注入例外的原子回滾、精確提交且原餘額及其他資料不變、重複執行拒絕。只模擬腳本所用欄位及部分 CHECK，未驗收測試機完整結構。日誌：`C:\Users\HarryLin\AppData\Local\Temp\gym-credit-precision\cancel-tests-l7n8bf0c\full.log`。未連 NAS 或修改 GymDB，未執行 build（本輪僅 SQL／文件）。
+- 使用者確認場次 1 曾改課，但尚未提供可證明原截止資格的進出歷史。[09-gymdbtest-session1-two-students-readonly.sql](09-gymdbtest-session1-two-students-readonly.sql) 查兩名學生當日門禁、人工館內更正、A/B 快照及出席。A 的 17:50 未在館不直接證明目前課表截止 17:45 也未在館，Item 3/4 仍待確認。
+- 08 正式提交前仍需停用所有連至該庫的 backend、核對備份並保存前後結果；提交後依原部署 Compose 啟動 backend。取消測試參加不修改門禁在館狀態；真實現場狀態需另走既有人工流程。
+
+### 場次 1 證據已由使用者回報，限定兩筆 B 收尾
+
+- 使用者提供 09 查詢結果：A 保存 17:40～18:40，B／目前課表 17:35～18:30；兩個 A 均為 Skipped／NOT_PRESENT_AT_CUTOFF。當日兩名學生共五筆門禁，皆為 Denied、affects_presence=0、非模擬；沒有人工館內更正或場次出席。依系統紀錄，兩個截止之間沒有可改變在館判定的事件，不成立補認或扣堂依據。
+- [10-gymdbtest-session1-two-students-closeout.sql](10-gymdbtest-session1-two-students-closeout.sql) 預設預覽回滾，逐筆重新核對五筆 Denied 的 ID／學生／時間／結果、當日事件總數、人工更正、原 A/B 快照、租約及無出席／A 來源占用，再只將 B 的 Item 3、4 改 Skipped／NO_CONFIRMED_ATTENDANCE。保留次數、原原因及操作人；不修改 A、job 狀態、時間快照、票券、出席、占用、核銷或門禁。
+- 本機 tempdb 連線暫存表 12 個情境通過、exit code 0、3.34 秒，包含預覽回滾、新增成功進場拒絕、拒絕紀錄異動／Unknown 拒絕、人工更正／出席／孤立占用／A 快照／B 快照／租約異動拒絕、精確提交兩筆且其他資料不變、重複執行拒絕。日誌：`C:\Users\HarryLin\AppData\Local\Temp\gym-credit-precision\session1-s34fqije\full.log`。只模擬所用欄位及部分約束，尚未驗收測試機完整結構或實際執行；沒有連 NAS 或修改本機 GymDB。
+- 正式 Apply 前須照前述流程停止連到同一資料庫的 backend，保存輸出與核對備份；提交後看 PERSISTED_STATE，不能把交易內預覽當作已提交。08 的取消結果尚未由使用者回報，不據本案完成推定其已執行。

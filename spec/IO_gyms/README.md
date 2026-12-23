@@ -1,9 +1,13 @@
 # IO_gyms 進出場與課程
 
-2026-12-21 整理。先讀[現行商業規則](current/README.md)，再看[最新改版進度](implement_plan/README.md)。六個子功能的 current/ 分別記錄程式行為與驗收限制，子功能 sql/ 保留原位置。
+更新日期 2026-12-23。先讀[現行商業規則](current/README.md)，再讀相關子功能 current/。工作進度及待驗收項目見[改版總表](implement_plan/README.md)。
 
-**現在仍要求至少 10 分鐘換場。** 5 分鐘換場與進場補結算屬於已確認的下一版。查閱進度請以改版總表為準。
+目前程式最小換場間隔為 5 分鐘，相鄰課程支援預入、個人補結算及 3 秒等待。相鄰範圍、出席及結算時間以 current/ 的跨功能規則為準。
 
-- [獨立議題及未完成驗收](implement_plan/other/README.md)
+[環境部署狀態](current/deployment-status.md) 分別記錄本機 GymDB、測試機 GymDBTest 的資料庫變更、已知程式部署限制及人工驗收。已實作與各環境部署、啟用及驗收結果分別核對。
+
+- [課前 10 分鐘進場計畫](implement_plan/early-entry/README.md) · [案例對照表](implement_plan/early-entry/02-entry-cases.md) · [本機重測結果](implement_plan/early-entry/verification.md)
+- [獨立議題與待驗收事項](implement_plan/other/README.md)
+- [本次整理前文件](archive/2026-12-23/document-consistency/INDEX.md)
 - [2026-12-21 歷史對照](archive/2026-12-21/README.md)
-- [共用文件管理規範](../../../../docs/文件管理規範.md)（需完整工作區）
+- [共用文件管理規範](../../../../docs/文件管理規範.md)
