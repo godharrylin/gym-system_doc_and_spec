@@ -8,6 +8,7 @@
 
 - [課前 10 分鐘進場計畫](implement_plan/early-entry/README.md) · [案例對照表](implement_plan/early-entry/02-entry-cases.md) · [本機重測結果](implement_plan/early-entry/verification.md)
 - [獨立議題與待驗收事項](implement_plan/other/README.md)
+- [功能測試案例](Test-case/README.md)
 - [本次整理前文件](archive/2026-12-23/document-consistency/INDEX.md)
 - [2026-12-21 歷史對照](archive/2026-12-21/README.md)
 - [共用文件管理規範](../../../../docs/文件管理規範.md)

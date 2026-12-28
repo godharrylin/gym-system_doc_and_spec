@@ -2064,7 +2064,7 @@ GO
 
 ## 堂票額度占用資料設計（第四階段）
 
-整理日期：2026-10-17。**占用表已部署至開發 GymDB，18 個欄位、1 個主鍵及 3 個唯一防線經查核符合本節定義，沒有 CHECK、外鍵或 rowversion。** 詳細狀態轉換、冪等鍵及開門前後交易見 [額度占用設計](spec/IO_gyms/archive/2026-12-21/04-出席確認與額度占用/credit-reservation-design.md)；完整 [建表腳本](spec/IO_gyms/04-出席確認與額度占用/sql/01-create-credit-reservation.sql) 已依先預覽再執行的要求套用。Repository 的 9 個 SQL 整合測試通過，非第四階段全流程或硬體驗收。
+2026-10-17 首次部署至開發 GymDB。原始欄位及索引以[首次部署腳本](spec/IO_gyms/04-出席確認與額度占用/sql/01-create-credit-reservation.sql)保留。詳細狀態轉換與交易規則見[額度占用設計](spec/IO_gyms/archive/2026-12-21/04-出席確認與額度占用/credit-reservation-design.md)。
 
 ### `dbo.sdt_ticket_credit_reservation`：堂票暫占與固定占用
 
@@ -2090,8 +2090,6 @@ GO
 | `reservation_state` | `varchar(20)` | 否 | Reserved／Fixed／Released／Consumed／NeedsReview |
 | `review_from_state` | `varchar(20)` | 是 | NeedsReview 必填 Reserved 或 Fixed，保存原階段 |
 | `idempotency_key` | `varchar(160)` | 否 | 同操作重試沿用的唯一 ASCII 鍵，不得空白 |
-| `gate_request_id` | `uniqueidentifier` | — | 2026-10-30 前的歷史欄位，已移除 |
-| `processing_item_sn` | `bigint` | — | 2026-10-30 前的歷史欄位，已移除 |
 | `source_type` | `varchar(24) NOT NULL`（已部署） | 否 | `GateRequest`／`ClassWorkItem`／`ManualPresence`；來源類型由程式驗證 |
 | `source_key` | `varchar(64) NOT NULL`（已部署） | 否 | 與來源類型配對的標準 GUID 或十進位流水號；不存電話或自由文字 |
 | `previous_reservation_sn` | `bigint` | 是 | 前一筆已釋放占用，保留換票／返回歷史鏈 |
@@ -2112,9 +2110,9 @@ GO
 - B 扣堂、核銷、占用轉 Consumed、必要生命週期／profile 及工作完成標記一起提交。唯一索引不能代替交易、核銷冪等及歷史資格驗證。
 - 本節只新增占用表；既有 sdt_att_record ALTER、兩張工作表建置及第五階段核銷防重須另行整合，不宣稱本 CREATE 可完成全部流程。
 
-### 2026-10-17 已部署的 CREATE TABLE／索引語法：額度占用
+### 額度占用現行 CREATE TABLE 與索引範例
 
-以下保存當時建表與索引語法，供核對原始結構；不是 2026-10-30 通用來源 DDL，不應對現有表重跑 CREATE。原完整腳本會拒絕非 GymDB 或已有同名物件，建表／索引在同一交易，失敗 rollback；不刪除或覆寫既有資料。通用來源已由上方連結的 ALTER migration 套用。
+以下供建立尚未有此表的新庫使用，已納入 2026-10-30 的通用來源欄位。既有環境已具通用來源時，沿用現有資料表。仍使用舊欄位的環境，請依[通用來源遷移腳本](spec/IO_gyms/06-人工操作與異常處理/sql/01-manual-presence-and-generic-reservation-source.sql)核對適用條件。該腳本亦包含出席證據欄與人工更正稽核表的變更。
 
 ```sql
 CREATE TABLE dbo.sdt_ticket_credit_reservation
@@ -2126,8 +2124,8 @@ CREATE TABLE dbo.sdt_ticket_credit_reservation
     reservation_state VARCHAR(20) NOT NULL,
     review_from_state VARCHAR(20) NULL,
     idempotency_key VARCHAR(160) NOT NULL,
-    gate_request_id UNIQUEIDENTIFIER NULL,
-    processing_item_sn BIGINT NULL,
+    source_type VARCHAR(24) NOT NULL,
+    source_key VARCHAR(64) NOT NULL,
     previous_reservation_sn BIGINT NULL,
     usage_sn INT NULL,
     created_at DATETIME2(3) NOT NULL,

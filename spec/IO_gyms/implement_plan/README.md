@@ -1,8 +1,15 @@
 # 相鄰課程改版進度
 
+## 2026-12-25 背景排程追蹤事項
+
+| 待辦 | 進度 | 下一步 |
+|---|---|---|
+| [改善背景排程異常追蹤](other/processing-follow-up.md#異常追蹤) | 階段一至四已完成本機驗證 | 階段五驗證 NAS 掛載、Docker 重建與容量告警 |
+| [未出席時的 B 結算順序](other/processing-follow-up.md#未出席時的結算順序) | 本機實作與自動驗證完成 | 依 [B01～B09](../Test-case/b-settlement-cases.md) 進行測試環境與實體門機驗收 |
+
 2026-12-24 [後台拒絕原因](../02-開門控制與進出紀錄/current/implementation-status.md) 完成本機查詢及前端互動驗證。以 GymDB 八筆測試紀錄的查詢結果驗證五筆拒絕可查看原因，其餘三筆無點擊提示。未驗證部署環境。
 
-2026-12-24 [出席時間精度修正](../04-出席確認與額度占用/current/implementation-status.md) 已完成本機建置、318 項 Application 測試及 76 項 CreditReservationSqlTests。測試機尚未部署，既有異常出席未回補。
+2026-12-24 [出席時間精度修正](../04-出席確認與額度占用/current/implementation-status.md) 已完成本機建置、318 項 Application 測試及 76 項 CreditReservationSqlTests。測試機部署版本待核對。GymDBTest 已另行補正 12/23 18:40 五位月票學員的出席與結算，未扣堂。03 測試學員及第三堂 B 尚未處理。
 
 ## 課前 10 分鐘進場與跨堂重疊
 
