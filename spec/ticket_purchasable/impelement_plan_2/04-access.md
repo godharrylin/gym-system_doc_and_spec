@@ -6,7 +6,7 @@
 
 ## 現況與差異
 
-GymAccessEligibilityService.cs 要求 Paid。SqlClassAttendanceRepository.cs 的 HasPaidSuccessorAsync 以付款時間判斷候補票。參照 [進出場現況](../../IO_gyms/current/README.md)。
+改版前，基本驗票要求 Paid，候補以付款時間判斷。本機已改為訂單主檔與明細同為 Paid 或同為 UnPaid，成立時間不得晚於判斷時間。參照 [進出場現況](../../IO_gyms/current/README.md)。
 
 ## 預定工作
 
@@ -26,4 +26,6 @@ GymAccessEligibilityService.cs 要求 Paid。SqlClassAttendanceRepository.cs 的
 
 ## 執行紀錄
 
-僅完成規劃。尚未實作、建置、測試、部署或人工驗收。
+2026-12-29 本機實作及 GymDB 欄位完成。進場、A、B 與候補採訂單成立時間，保留原時間窗。候補預判和正式整理共用候選查詢。沒有 Active 票時，僅用同一持有人快照指向的 Depleted 票恢復直接續約順位。持有人鎖先於票券更新鎖，訂單與明細 JOIN 不加更新鎖。綁定出席時寫入原進場票號，後續重選不改寫。
+
+非增量建置 0 錯誤、11 個既有警告，全量測試 740/740 通過。詳見[逐案驗收及日誌](verification/04-access.md)。04-02、04-04、04-06、04-07 部分執行，待跨階段聯測。尚未部署其他環境或進行實機、人工驗收。

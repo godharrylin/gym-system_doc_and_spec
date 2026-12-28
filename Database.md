@@ -1458,8 +1458,9 @@
     | **`admission_kind`** | varchar(20) NULL | 進場為 `RegularEntry`／`PreEntry`／`Return`；課程關聯的成功離場使用 `Exit`，且 created_pending／created_reservation 均為 0；不是自由文字授權原因。`Exit` 為 2026-10-29 目標規則，程式與資料尚待驗證 | RegularEntry |
     | **`created_pending`** | bit NULL | 本次是否新建／恢復 Pending；失敗時不得取消先前有效參加 | 1 |
     | **`created_reservation`** | bit NULL | 本次是否新建占用；失敗只處理自己的新占用，不能釋放他次請求占用 | 1 |
+    | **`ticket_pass_id`** | nvarchar(50) NULL | 綁定課程進場時記錄實際的 `sdt_ticket_pass.pass_id`，後續出席重選或清空不改寫。舊紀錄及出場可為 NULL | PASS20990906000001 |
 
-    **建表語法（2026-12-14 依 GymDB 已部署結構整理，供新建資料表使用）**
+    **建表語法（2026-12-29 依本機 GymDB 已部署結構整理，供新建資料表使用）**
 
     ```sql
     CREATE TABLE [dbo].[device_record]
@@ -1491,6 +1492,7 @@
         [admission_kind] varchar(20) NULL,
         [created_pending] bit NULL,
         [created_reservation] bit NULL,
+        [ticket_pass_id] nvarchar(50) NULL,
         CONSTRAINT [PK__device_r__ACEFB3C6CBEC3690] PRIMARY KEY CLUSTERED ([device_record_sn]),
         CONSTRAINT [CK_device_record_outcome] CHECK ([outcome] IS NULL OR ([outcome]='Denied' OR [outcome]='Unknown' OR [outcome]='Failed' OR [outcome]='Succeeded' OR [outcome]='Dispatched' OR [outcome]='Requested')),
         CONSTRAINT [CK_device_record_roles] CHECK ([role_snapshot] IS NULL OR isjson([role_snapshot])=(1)),
@@ -1504,6 +1506,8 @@
     實際變更腳本：[第二階段 device_record 擴充](spec/IO_gyms/02-開門控制與進出紀錄/sql/02-extend-device-record.sql)。館內狀態第一版由每位使用者最後一筆 `affects_presence = 1` 的成功進／出事件推導；`sdt_profile_cur_visit_at` 仍只是學生最近成功進場時間，不單獨代表目前在館內。
 
     2026-10-17 已在開發／測試 GymDB 套用[第四階段開門關聯欄位](spec/IO_gyms/04-出席確認與額度占用/sql/03-link-gate-request-attendance.sql)：以上 5 欄均可 NULL，無新外鍵、CHECK、rowversion 或預設值，既有進出紀錄不回填、不改寫。舊紀錄全 NULL 表示沒有此階段準備上下文；已填 attendance_sn 卻缺少種類／旗標時視為資料不完整，不把 NULL 猜成 false。
+
+    2026-12-29 本機 GymDB 已套用[進場票號冪等腳本](spec/IO_gyms/04-出席確認與額度占用/sql/04-link-gate-ticket-pass.sql)。不回填歷史資料。應用程式只在首次綁定尚未完成的進場請求且票號為 NULL 時寫入，不設觸發器。票號本身不足以認定使用，須同時核對進場方向、`outcome='Succeeded'`、`is_success=1`、`affects_presence=1`、`is_simulated=0`。其他環境需另行部署。
 
     **2026-10-29 課堂進出關聯目標（尚未全數實作）：** 進出事件以後端收到設備開門成功回應的 `responded_at` 作業務時間，不使用平板送出或請求建立時間；成功開門是系統採認的進出操作，不宣稱設備證明人員實際通過。只有成功且 `affects_presence = 1` 的非模擬事件可用於出席與館內狀態推導。A 採用截止時仍有效的進場事件；下課後十分鐘整點前的該堂離場／合法回場關聯同一 `attendance_sn`，事件逐筆保留。期限後回館不再更新該堂出席；若請求在期限內已準備並綁定 `attendance_sn`，原請求關聯仍保留供稽核，不能視為有效同堂回場。人工館內更正另存稽核，不偽造門禁成功事件。
 
