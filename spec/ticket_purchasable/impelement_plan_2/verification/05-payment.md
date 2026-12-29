@@ -22,7 +22,7 @@
 | 05-05 | 方案下架後補款 | 仍能收取訂單原價，無須重新上架 | 通過。方案下架後按原額清償，快照未被其他訂單取代。<br>2 例通過<br>`Payment_05_05_ShouldCollectDelistedPlanWithoutReplacingAnotherSnapshot`<br>`Payment_05_05_ShouldSettleAfterDelisting` |
 | 05-06 | 新會員優惠資格失效後補款 | 按原優惠成交額收款，不改為一般售價 | 通過。新會員期限屆滿或已有購買紀錄，保留原優惠成交額。<br>4 例通過<br>`Payment_05_06_ShouldCollectAfterEligibilityLapses`<br>`Payment_05_06_ShouldKeepDiscountAfterNewOnlyExpires`（2 例）<br>`Payment_05_06_ShouldKeepDiscountWhenNewOnlyExpires` |
 | 05-07 | 超過續約優惠期限後補款 | 保留原續約價、來源及接續日期 | 通過。逾期續約仍按原價收款，來源及接續日期不變。<br>1 例通過<br>`Payment_05_07_ShouldKeepExpiredRenewalTerms` |
-| 05-08 | 停用會員帳號，櫃台從未付款篩選找到訂單並收款，再驗證進場 | 原額收款成功，帳號維持停用，失效權益未恢復，進場仍拒絕 | 部分執行。停用會員可清償，仍停用且進場被拒。未付款篩選及前端操作待 07、08。<br>2 例通過<br>`Payment_05_08_ShouldCollectWithoutReactivatingStudent`<br>`Payment_05_08_ShouldStillDenyAdmissionAfterDisabledMemberPays` |
+| 05-08 | 停用會員帳號，櫃台從未付款篩選找到訂單並收款，再驗證進場 | 原額收款成功，帳號維持停用，失效權益未恢復，進場仍拒絕 | 部分執行（待 Phase 08 前端畫面）。篩選找到停用會員，取帳務 OrderId 正式收款 100，欠款歸零並移出，帳號仍停用，進場回 GYM_ACCOUNT_INACTIVE。<br>`List_05_08_ShouldCollectFromDisabledMemberAccount`（1 例）<br>`Payment_05_08_ShouldCollectWithoutReactivatingStudent`（1 例）<br>`Payment_05_08_ShouldStillDenyAdmissionAfterDisabledMemberPays`（1 例）<br>[2026-12-29 Phase 07 本機 TRX](07-queries.md#2026-12-29-本機後端驗證) |
 | 05-09 | 無收款權限者對停用會員的訂單直接呼叫付款 API | 拒絕收款，欠款、帳號及票券不變 | 部分執行。HTTP 與 Handler 驗證角色、操作者啟用狀態及稽核身分。無權限者對停用會員送單的組合待 09。<br>13 例通過<br>`Payment_05_09_ShouldEnforcePermissionInHandler`（6 例）<br>`Payment_05_09_ShouldUseAuthenticatedActiveOperator`（7 例） |
 | 05-10 | 快照指向有效 A，另有不同訂單的同順位候補 B、C。B 較早成立、較晚收款，對照收款前後資料並在 A 到期後選票 | 補繳候補 B 不改變 A 的快照票號及付款狀態，成立時間、pass_sn、票數及順位不變。A 到期後先選 B | 通過。補收 B 不替換 A，A 到期後先選 B。<br>1 例通過<br>`Payment_05_10_ShouldNotReplaceCurrentWhenEarlierQueuePaysLast` |
 
