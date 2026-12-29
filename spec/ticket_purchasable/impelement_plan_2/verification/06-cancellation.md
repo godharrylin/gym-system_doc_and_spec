@@ -6,7 +6,7 @@
 
 ## D10　驗收分工與結果
 
-下列每案均由 **06 後端自動化** 驗證業務結果、API 或交易。涉及查詢及畫面者按下表另由 07、08 驗證。各案「結果」須分列實際完成的階段、測試名稱、證據與待驗部分。下方補充情境沿用所列原案編號，全部必要情境完成才可通過。本次僅修訂文件，各案及補充情境均未執行。
+下列每案均由 **06 後端自動化** 驗證業務結果、API 或交易。涉及查詢及畫面者按下表另由 07、08 驗證。各案「結果」須分列實際完成的階段、測試名稱、證據與待驗部分。下方補充情境沿用所列原案編號，全部必要情境完成才可通過。本機後端 919 例通過。以下 13 案通過、10 案部分執行，含 8 案待跨階段驗證及 2 案待補後端情境。
 
 | 案例 | 06 後端自動化 | 07 查詢 | 08 前端 |
 |---|---|---|---|
@@ -24,24 +24,24 @@
 
 | 編號 | 前置條件與操作 | 預期結果 | 結果 |
 |---|---|---|---|
-| 06-01 | 取消未使用的待啟用票 | 成功，其他當前票不受影響 | 未執行 |
-| 06-02 | A 自動啟用十天，僅有驗票失敗。取消 A，較晚成立的普通候補 B 符合接續條件 | 立即啟用 B，不需另一次進場 | 未執行 |
-| 06-03 | 1 月到期未使用，6 月才取消 | 取消前仍欠款，可取消，無時間限制 | 未執行 |
-| 06-04 | 分別以成功進場後立即離場、只有出席、只有扣次三組資料呼叫取消 API | 各自拒絕，過期後亦同，保留欠款 | 未執行 |
-| 06-05 | 對已用完、已取消、已付款票各呼叫未付款取消 API | 均拒絕，不新增成功稽核 | 未執行 |
-| 06-06 | 另一張票曾成功進場，目標票無使用證據 | 其他票的使用不阻擋目標票取消 | 未執行 |
-| 06-07 | 前端及直接呼叫 API 測試缺值、空字串及全空白原因 | 拒絕，訂單與票券不變 | 未執行 |
-| 06-08 | 填寫中文原因「櫃台誤購」後取消，查詢同批稽核 | 訂單與明細各有 UnPaid 到 Cancel 紀錄，原因、流水號、操作人及時間正確 | 未執行 |
-| 06-09 | 查會員詳情、欠款、入場與補款 | 已取消仍可見，原票不可使用、補款或再取消，該筆不計欠款 | 未執行 |
-| 06-10 | 測試環境模擬稽核寫入失敗 | 訂單、明細、票券及候補狀態全部回復，無部分成功紀錄 | 未執行 |
-| 06-11 | 分別並行取消與付款、首次使用、重複取消 | 不得同時取消又付款或使用，成功取消最多一批稽核 | 未執行 |
-| 06-12 | 未使用且未付款的 A 綁定續約票 B，分別測試 B 已付款、未付款，從畫面及 API 嘗試取消 A | 均拒絕並提示先處理 B，A、B 與欠款均不變，無取消成功紀錄 | 未執行 |
-| 06-13 | 開啟確認視窗後才成立關聯續約 B，再送出取消 A | 後端重查並拒絕，畫面顯示關聯票號。對照 06-02，普通候補不阻擋取消 | 未執行 |
-| 06-14 | 同單三張，A 已使用、B 和 C 未使用，從 B 嘗試取消 | 全單拒絕，三張狀態及欠款不變 | 未執行 |
-| 06-15 | 同單三張均未使用且符合取消條件，先嘗試只取消 B，再確認整筆取消 | 不允許部分取消。整筆確認後三張同步取消，欠款移除一次，歷史保留 | 未執行 |
-| 06-16 | 同單三張均未使用，但一張仍綁定未取消的續約票 | 拒絕整筆取消並提示先處理關聯續約票 | 未執行 |
-| 06-17 | 進場紀錄無法辨識使用的票券，從畫面及 API 嘗試取消 | 整筆暫停取消，提示人工確認，欠款與原狀態保留 | 未執行 |
-| 06-18 | 分別核對出已使用與全單未使用兩種結果 | 已使用禁止取消。確認全單未使用且其餘條件均通過才可整筆取消，保留取消稽核並依統一順位重選候補票 | 未執行 |
+| 06-01 | 取消未使用的待啟用票 | 成功，其他當前票不受影響 | 通過。取消候補後，當前票與快照時間不變。<br>`Cancel_06_01_ShouldPreserveCurrentAndSnapshotTime`（1 例） |
+| 06-02 | A 自動啟用十天，僅有驗票失敗。取消 A，較晚成立的普通候補 B 符合接續條件 | 立即啟用 B，不需另一次進場 | 通過。取消當前票立即接續普通候補，無票時清空六欄。<br>`Cancel_06_02_06_04_06_11_04_06_ShouldUseOriginalEntry`（6 例）<br>`Cancel_06_02_06_15_ShouldPublishWholeOrder`（2 例）<br>`Cancel_06_02_ShouldPromoteQueueOrClearAllFields`（2 例） |
+| 06-03 | 1 月到期未使用，6 月才取消 | 取消前仍欠款，可取消，無時間限制 | 通過。過期數月仍可取消，保留效期與來源，未重開原寬限期。<br>`Cancel_06_03_06_15_PreservesDatesAndSource`（3 例）<br>`Cancel_06_03_ExpiredChildDoesNotExtendGrace`（1 例）<br>`Cancel_06_03_ShouldPreserveExpiredRenewalWithoutReopeningGrace`（1 例） |
+| 06-04 | 分別以成功進場後立即離場、只有出席、只有扣次三組資料呼叫取消 API | 各自拒絕，過期後亦同，保留欠款 | 部分執行。成功進場即離場、孤立出席、扣次及沖銷後歷史均阻擋。未另組已過期且曾使用的 API 案。<br>`Cancel_06_02_06_04_06_11_04_06_ShouldUseOriginalEntry`（6 例）<br>`Cancel_06_04_04_07_ShouldRejectIsolatedUseWithoutEntry`（5 例）<br>`Cancel_06_04_06_11_06_17_ShouldClassifyReservation`（5 例）<br>`Evidence_06_04_06_11_06_17_ClassifiesBoundHistory`（13 例）<br>`Evidence_06_04_06_17_HandlesConflictsAndReversals`（1 例）<br>`Memory_06_04_06_11_06_17_RejectsThenRechecks`（3 例） |
+| 06-05 | 對已用完、已取消、已付款票各呼叫未付款取消 API | 均拒絕，不新增成功稽核 | 部分執行。耗盡、已取消與付款均拒絕。兩入口驗權，停用會員保持停用，舊入口拒絕未付與混合配對。舊入口錯誤雙鍵未單獨注入。<br>`Cancel_06_05_06_12_06_19_06_20_RejectsBeforeWrite`（8 例）<br>`Cancel_06_05_06_14_06_20_ShouldRejectEntireOrder`（5 例）<br>`Cancel_06_05_06_22_InactiveBuyerReconcilesOnceUnderOriginalLocks`（1 例）<br>`Cancel_06_05_DeniesUnauthorizedActorBeforeLookup`（2 例）<br>`Cancel_06_05_ShouldCloseLegacyHandlerBypass`（4 例）<br>`Cancel_06_05_ShouldIdentifyMissingOrder`（1 例）<br>`Cancel_06_05_ShouldProtectBothRoutes`（11 例） |
+| 06-06 | 另一張票曾成功進場，目標票無使用證據 | 其他票的使用不阻擋目標票取消 | 通過。明確他票與成立前不明紀錄均放行，歸屬矛盾依完整時間判斷。<br>`Cancel_06_06_06_17_ShouldScopeUnknownEvidence`（6 例）<br>`Cancel_06_06_ShouldDisregardOtherTicketEntry`（1 例）<br>`Evidence_06_06_06_17_UsesFullTimestamp`（3 例） |
+| 06-07 | 前端及直接呼叫 API 測試缺值、空字串及全空白原因 | 拒絕，訂單與票券不變 | 部分執行。缺原因、空字串與全空白回 400，訂單不變。待 08 確認視窗。<br>`Cancel_06_07_RequiresReasonBeforeLookup`（1 例）<br>`Cancel_06_07_ShouldRequireReason`（3 例） |
+| 06-08 | 填寫中文原因「櫃台誤購」後取消，查詢同批稽核 | 訂單與明細各有 UnPaid 到 Cancel 紀錄，原因、流水號、操作人及時間正確 | 通過。同批主檔與明細稽核保留去空白的中文原因、操作人及時間。<br>`Cancel_06_08_06_15_06_19_ShouldAuditAllRowsWithOneLockPerLayer`（2 例）<br>`Cancel_06_08_06_15_RejectsRepeatAndPreservesAmounts`（1 例）<br>`Memory_06_08_06_11_HoldsOwnerUntilPublishingOneBatch`（1 例） |
+| 06-09 | 查會員詳情、欠款、入場與補款 | 已取消仍可見，原票不可使用、補款或再取消，該筆不計欠款 | 部分執行。保留 Cancel 歷史，原票進場、補款與重送均拒絕。待 07 查詢欠款與歷史、08 顯示及按鈕。<br>`Cancel_06_09_ShouldRetainHistoryButBlockEntryAndPayment`（1 例） |
+| 06-10 | 測試環境模擬稽核寫入失敗 | 訂單、明細、票券及候補狀態全部回復，無部分成功紀錄 | 通過。SQL 稽核寫入失敗與記憶體提交前中止都回滾，重試可取得鎖。<br>`Cancel_06_10_06_23_ShouldDiscardStagedChangesAndReleaseOwner`（1 例）<br>`Cancel_06_10_06_23_ShouldUndoFailedWriteAndUnlock`（3 例）<br>`Memory_06_10_06_23_DiscardsAllWrites`（3 例） |
+| 06-11 | 分別並行取消與付款、首次使用、重複取消 | 不得同時取消又付款或使用，成功取消最多一批稽核 | 通過。強制交換付款與取消順序，重複取消僅一批稽核。Requested 暫停，成功後重送拒絕。失敗與 Unknown 各用獨立資料驗證。<br>`Cancel_06_02_06_04_06_11_04_06_ShouldUseOriginalEntry`（6 例）<br>`Cancel_06_04_06_11_06_17_ShouldClassifyReservation`（5 例）<br>`Cancel_06_11_05_15_ShouldSerializePaymentAndRepeat`（3 例）<br>`Evidence_06_04_06_11_06_17_ClassifiesBoundHistory`（13 例）<br>`Memory_06_04_06_11_06_17_RejectsThenRechecks`（3 例）<br>`Memory_06_08_06_11_HoldsOwnerUntilPublishingOneBatch`（1 例） |
+| 06-12 | 未使用且未付款的 A 綁定續約票 B，分別測試 B 已付款、未付款，從畫面及 API 嘗試取消 A | 均拒絕並提示先處理 B，A、B 與欠款均不變，無取消成功紀錄 | 部分執行。已付及未付續約均阻擋，回傳子票號。待 08 畫面提示。<br>`Cancel_06_05_06_12_06_19_06_20_RejectsBeforeWrite`（8 例）<br>`Cancel_06_12_06_13_06_16_ShouldRecheckNewChild`（4 例） |
+| 06-13 | 開啟確認視窗後才成立關聯續約 B，再送出取消 A | 後端重查並拒絕，畫面顯示關聯票號。對照 06-02，普通候補不阻擋取消 | 部分執行。送出前新增續約會重新檢查，普通候補不阻擋。待 08 視窗聯測。<br>`Cancel_06_12_06_13_06_16_ShouldRecheckNewChild`（4 例） |
+| 06-14 | 同單三張，A 已使用、B 和 C 未使用，從 B 嘗試取消 | 全單拒絕，三張狀態及欠款不變 | 部分執行。三票中任一張耗盡即拒絕全單。待 08 從單票觸發。<br>`Cancel_06_05_06_14_06_20_ShouldRejectEntireOrder`（5 例） |
+| 06-15 | 同單三張均未使用且符合取消條件，先嘗試只取消 B，再確認整筆取消 | 不允許部分取消。整筆確認後三張同步取消，欠款移除一次，歷史保留 | 部分執行。指定部分票號被拒，整單三張同步取消，保留成交與歷史。待 08 整單確認。<br>`Cancel_06_02_06_15_ShouldPublishWholeOrder`（2 例）<br>`Cancel_06_03_06_15_PreservesDatesAndSource`（3 例）<br>`Cancel_06_08_06_15_06_19_ShouldAuditAllRowsWithOneLockPerLayer`（2 例）<br>`Cancel_06_08_06_15_RejectsRepeatAndPreservesAmounts`（1 例）<br>`Cancel_06_15_ShouldRefusePartialSelection`（1 例） |
+| 06-16 | 同單三張均未使用，但一張仍綁定未取消的續約票 | 拒絕整筆取消並提示先處理關聯續約票 | 部分執行。多票中一張綁定子票即可阻擋整單。待 08 顯示關聯票。<br>`Cancel_06_12_06_13_06_16_ShouldRecheckNewChild`（4 例） |
+| 06-17 | 進場紀錄無法辨識使用的票券，從畫面及 API 嘗試取消 | 整筆暫停取消，提示人工確認，欠款與原狀態保留 | 部分執行。未知結果、未確認 Fixed、NeedsReview 及成立時間起的不明紀錄須核對，forceCancel 無法繞過。待 08 提示。<br>`Cancel_06_04_06_11_06_17_ShouldClassifyReservation`（5 例）<br>`Cancel_06_06_06_17_ShouldScopeUnknownEvidence`（6 例）<br>`Evidence_06_04_06_11_06_17_ClassifiesBoundHistory`（13 例）<br>`Evidence_06_04_06_17_HandlesConflictsAndReversals`（1 例）<br>`Evidence_06_06_06_17_UsesFullTimestamp`（3 例）<br>`Memory_06_04_06_11_06_17_RejectsThenRechecks`（3 例） |
+| 06-18 | 分別核對出已使用與全單未使用兩種結果 | 已使用禁止取消。確認全單未使用且其餘條件均通過才可整筆取消，保留取消稽核並依統一順位重選候補票 | 通過。解除待核對後重新鎖定並核對，用過拒絕，未用成功。新增續約及已付拒絕另案驗證。<br>`Cancel_06_18_ShouldRevalidateAfterReview`（2 例） |
 
 ## 多明細取消與交易回復
 
@@ -49,11 +49,11 @@
 
 | 編號 | 操作 | 預期結果 | 結果 |
 |---|---|---|---|
-| 06-19 | 三張票皆符合取消資格，核對 SQL 與稽核 | 同一交易先取得持有人鎖，再單獨鎖主檔。明細與受影響票券各用一次集合鎖定查詢，查詢次數不隨筆數增加。取消一筆主檔、兩筆明細及三張目標票，稽核涵蓋主檔與兩筆明細 | 未執行 |
-| 06-20 | 僅第二筆明細的一張票已使用，另測預查後持有人不一致 | 兩案皆整筆拒絕，不回頭追加持有人鎖，不留下部分取消 | 未執行 |
-| 06-21 | 取消與課程扣次並行，再測取消與購買續約票並行 | 不得同票既取消又扣次；續約成立則拒絕取消來源，來源先取消則不得以它續約 | 未執行 |
-| 06-22 | 取消與候補啟用並行，追蹤重算呼叫及實際鎖定事件 | 後到交易在同一持有人鎖等待，取得鎖後重驗。不重複啟用，不另開交易，不在票券鎖後逆序取得新上層鎖 | 未執行 |
-| 06-23 | 模擬明細更新筆數不符或生命週期重算失敗 | 訂單、全部明細、票券、會員目前方案及稽核一併回復 | 未執行 |
+| 06-19 | 三張票皆符合取消資格，核對 SQL 與稽核 | 同一交易先取得持有人鎖，再單獨鎖主檔。明細與受影響票券各用一次集合鎖定查詢，查詢次數不隨筆數增加。取消一筆主檔、兩筆明細及三張目標票，稽核涵蓋主檔與兩筆明細 | 通過。單明細與雙明細均依序取四層集合鎖，三票同步異動，稽核筆數正確。<br>`Cancel_06_05_06_12_06_19_06_20_RejectsBeforeWrite`（8 例）<br>`Cancel_06_08_06_15_06_19_ShouldAuditAllRowsWithOneLockPerLayer`（2 例） |
+| 06-20 | 僅第二筆明細的一張票已使用，另測預查後持有人不一致 | 兩案皆整筆拒絕，不回頭追加持有人鎖，不留下部分取消 | 通過。第二筆明細耗盡、異主及預查後換人均拒絕，沒有追加根鎖。<br>`Cancel_06_05_06_12_06_19_06_20_RejectsBeforeWrite`（8 例）<br>`Cancel_06_05_06_14_06_20_ShouldRejectEntireOrder`（5 例）<br>`Cancel_06_20_ShouldRejectChangedBuyerWithoutSecondRoot`（1 例） |
+| 06-21 | 取消與課程扣次並行，再測取消與購買續約票並行 | 不得同票既取消又扣次；續約成立則拒絕取消來源，來源先取消則不得以它續約 | 通過。扣次先完成則取消拒絕。續約與取消交換順序後只有先完成者成功。<br>`Cancel_06_21_ShouldSerializeRenewal`（2 例）<br>`Cancel_06_21_ShouldWaitForDebitAndKeepConsumedTicket`（1 例） |
+| 06-22 | 取消與候補啟用並行，追蹤重算呼叫及實際鎖定事件 | 後到交易在同一持有人鎖等待，取得鎖後重驗。不重複啟用，不另開交易，不在票券鎖後逆序取得新上層鎖 | 通過。兩種先後順序均只啟用一次。共同服務已鎖定入口一次，SQL 命令與雙連線等待已驗證。<br>`Cancel_06_05_06_22_InactiveBuyerReconcilesOnceUnderOriginalLocks`（1 例）<br>`Cancel_06_22_ShouldPromoteExactlyOnce`（2 例） |
+| 06-23 | 模擬明細更新筆數不符或生命週期重算失敗 | 訂單、全部明細、票券、會員目前方案及稽核一併回復 | 通過。明細筆數不符與快照異動失敗回復整單。記憶體於快照完成後注入失敗，工作副本與稽核均捨棄。<br>`Cancel_06_10_06_23_ShouldDiscardStagedChangesAndReleaseOwner`（1 例）<br>`Cancel_06_10_06_23_ShouldUndoFailedWriteAndUnlock`（3 例）<br>`Memory_06_10_06_23_DiscardsAllWrites`（3 例） |
 
 ## 06 後端必驗補充情境
 
@@ -93,4 +93,12 @@
 - **06-10、06-23**　SQL 與 In-Memory 各自注入稽核寫入失敗、明細筆數不符、重算或快照失敗。逐一比對主檔、全部明細、目標票、受影響候補、會員快照及稽核完整回復。非預期失敗回 500，不暴露 SQL 或內部例外。
 - **06-10、06-11、06-23**　In-Memory 使用相同證據集及拒絕矩陣。暫停在 `CommitAsync` 前驗證共享物件未變，第二個同 Owner 交易須等待 `SemaphoreSlim`。成功一次發布，失敗捨棄工作副本，兩者均釋放鎖，後到者取得鎖後重驗。
 
-執行時逐案記錄日期、環境、實際結果及證據位置。
+## 2026-12-29 本機後端驗證
+
+後端 `685d361` 工作樹，文件基準 `eddffc5`。Windows、.NET 10、SQL Server GymDB。各列共用本節環境與 TRX，跨案方法重複列示，總數按測試實例去重。未部署、未執行前端型別檢查或人工驗收。
+
+- 非增量建置 `dotnet build gym-system-backend.slnx --no-restore --no-incremental`，exit 0，11.7 秒。0 錯誤，既有 NU1902 × 3、NU1903 × 3、xUnit2031 × 5。日誌 `%TEMP%\gym06-297lkmxc\build.log`。
+- 設定本機測試資料庫後執行 `dotnet test gym-system-backend.slnx --no-build --no-restore --logger trx --results-directory %TEMP%\gym06-sk9qs5m6`，exit 0，69.3 秒。Application 396/396、API 523/523，共 919/919，0 失敗、0 略過。SQL 整合 398 例含 112 例 SqlServerFact。測前後 TPTEST_ 使用者 592 筆、C0001 稽核 1 筆。
+- 同一測試目錄含 `test.log`、Application `HarryLin_LAPTOP-GBB0UO0C_2026-12-29_09_47_36_net10.0.trx` 與 API `HarryLin_LAPTOP-GBB0UO0C_2026-12-29_09_47_36_net10.0[1].trx`。
+- 原 802 例、第二步 76 例、第三步 41 例均通過。已付款續約五案的七次舊 Handler 呼叫以啟用 Admin 取代清理標記，保留原斷言。雙連線與命令追蹤僅涵蓋本機情境，正式環境鎖事件及壓測留待 09。
+- 重驗歷程保存在本機暫存目錄。首次建置 `gym06-jz8gyx7s` 因 CS7036 失敗，遞迴傳遞已鎖定狀態後通過。首輪測試 `gym06-r2u8rf26` 有 44 例失敗，改用 `List<string>` 展開票號。第二輪 `gym06-be4_4qcw` 有 9 例失敗，改讀 usage_action 並限定 PACK 堂數矛盾檢查後全數通過。
