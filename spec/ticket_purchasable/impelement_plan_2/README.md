@@ -1,6 +1,6 @@
 # 未付款發券與收款管理｜主計畫
 
-2026-12-29。本輪未付款發券以此進度表和各階段決策為準。[功能索引](../README.md)、[既有計畫](../implement_plan/README.md)及[票券生命週期規格](../ticket-lifecycle-spec.md)保留供查閱。[舊計畫 A03](../implement_plan/05-remaining-alignment-plan.md) 的付款後發券與新需求不同，舊測試結果不代表下列需求已通過。
+2026-12-30。本輪未付款發券以此進度表和各階段決策為準。[功能索引](../README.md)、[既有計畫](../implement_plan/README.md)及[票券生命週期規格](../ticket-lifecycle-spec.md)保留供查閱。[舊計畫 A03](../implement_plan/05-remaining-alignment-plan.md) 的付款後發券與新需求不同，舊測試結果不代表下列需求已通過。
 
 ## 階段進度
 
@@ -10,19 +10,19 @@
 | [02 購票及未付款發券](02-issuance.md) | 01 | 本機實作完成。[驗收](verification/02-issuance.md) 13 案通過、0 案部分執行。02-05 已補 P08-B 再購聯測。 |
 | [03 票券生命週期與排隊](03-lifecycle.md) | 01、02 | 本機實作完成。[驗收](verification/03-lifecycle.md) 8 案通過，含 4 項正式補款聯測 |
 | [04 進出場與課程結算](04-access.md) | 03 | 本機實作完成。[驗收](verification/04-access.md) 16 案通過，04-02 已完成欠款篩選與進場聯測，04-06、04-07 已完成取消聯測 |
-| [05 補付款與原價收款](05-payment.md) | 02、03 | 本機方案 B 後端 802/802，七項聯測通過。[驗收](verification/05-payment.md) 合併走查後 10 案通過、5 案部分執行。05-01、05-02 已補驗，05-03、05-09、05-13～15 沿用原分工。 |
-| [06 未付款訂單取消](06-cancellation.md) | 02、03、04，與 05 協調交易 | 本機後端 919/919。[驗收](verification/06-cancellation.md) 合併走查後 21 案通過、2 案部分執行。06-17 已補驗，06-04、06-05 待補後端情境。 |
+| [05 補付款與原價收款](05-payment.md) | 02、03 | 本機方案 B 後端 802/802，七項聯測通過。[驗收](verification/05-payment.md) Wave 1 補齊 05-03、05-09、05-13，累計 13/15 通過。05-14、05-15 部分執行，待 Wave 2。 |
+| [06 未付款訂單取消](06-cancellation.md) | 02、03、04，與 05 協調交易 | 本機後端 919/919。[驗收](verification/06-cancellation.md) Wave 1 補齊 06-04、06-05，23/23 通過，0 案部分執行，Phase 06 結案。 |
 | [07 學生列表與會員票券查詢](07-queries.md) | 03、05、06 | 本機後端實作完成，[驗收 25 案](verification/07-queries.md)通過。全量 1013/1013，62 例紅燈全轉綠，待程式碼 Review |
 | [08 前端補付款、取消及再次購票提醒](08-ui.md) | 05、06、07 | **已完成（22 / 22 通過）**，0 案部分執行。2026-12-29 使用者正式簽核 [08-16](verification/08-ui.md#08-16-人工簽核與結案)，Phase 08 結案。08-04 採使用者同意的指定日期驗證，未自然跨日。 |
-| [09 系統整合、回歸測試與部署驗收](09-integration.md) | 01–08 | Step 1.5 文件待審，D1～D12 已定案。[09-01～09-18](verification/09-integration.md) 全部未執行。 |
+| [09 系統整合、回歸測試與部署驗收](09-integration.md) | 01–08 | Wave 1 Step 3 本機通過，待 Diff Review。[驗收](verification/09-integration.md) 09-13、09-14、09-18 通過（3/18），其餘 15 案未執行。 |
 
 ### Phase 09 分波與審查
 
-使用者審查 Step 1.5 通過後才進入 Wave 1 Step 2。每波獨立走紅燈 → 綠燈 → Diff Review → Commit，依[分波白名單](09-integration.md#分波白名單)控制改動。以下均為預定工作。
+Step 1.5 與 Wave 1 Step 2 已通過審查。2026-12-30 Step 3 後端 1,068/1,068、前端 146/146，兩端建置及前端型別檢查通過，尚未提交。每波獨立走紅燈 → 綠燈 → Diff Review → Commit，依[分波白名單](09-integration.md#分波白名單)控制改動。
 
 | 波次 | 範圍 | 驗收 |
 |---|---|---|
-| Wave 1 | 購票雙端點授權、JWT 真實操作者（含註冊併購與票券建立者）、前端 apiFetch 保留 OrderApiError 與 AbortSignal，測試先行補齊 05-03、05-09、05-13、06-04、06-05 | 09-13、09-14、09-18 |
+| Wave 1 | Step 3 通過。購票雙端點授權、JWT 真實操作者（含註冊併購與票券建立者）、前端 apiFetch 保留 OrderApiError 與 AbortSignal，測試先行補齊 05-03、05-09、05-13、06-04、06-05 | 09-13、09-14、09-18 |
 | Wave 2 | 五索引安全強化、8+1 實際計畫、雙向鎖序、同會員競爭與不同會員對照、測試環境短期 XE | 05-14、05-15、09-11 技術證據、09-15 |
 | Wave 3 | [Credit 單筆更正](09-credit-correction.md)診斷、升級與回復，跨流程回歸、[部署手冊](09-deployment-runbook.md)演練與最終證據對帳 | 09-16、09-17、09-01～09-12，含 09-11 環境驗收 |
 
