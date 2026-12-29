@@ -2,7 +2,7 @@
 
 [主計畫](README.md) · [D9、D10、D12](09-integration.md) · [09-16、09-17](verification/09-integration.md) · [部署與回復](09-deployment-runbook.md)
 
-Wave 3 僅延伸既有 03-credit-correction 的具名人工 Reverse／Reinstate。以一筆 usage_sn 為目標，一次更正一堂。禁止全庫自動補堂、重建歷史、修改付款狀態、發券或推進生命週期。Step 1.5 尚未新增 SQL、安裝或變更資料庫。
+Wave 3 僅延伸既有 03-credit-correction 的具名人工 Reverse／Reinstate。以一筆 usage_sn 為目標，一次更正一堂。禁止全庫自動補堂、重建歷史、修改付款狀態、發券或推進生命週期。三支獨立腳本已完成隔離驗證。正式環境尚未部署或啟用。
 
 ## 資格矩陣
 
@@ -56,3 +56,12 @@ Wave 3 僅延伸既有 03-credit-correction 的具名人工 Reverse／Reinstate�
 2. 明確核對目標庫與核准版本、dbo.gym_credit_lookup、dbo.gym_credit_correct、操作表、角色、權限、核銷關聯欄及防重索引。保存前版程序定義、授權及版本識別。缺件、未知版本或無可回復定義即停。暫停操作並核對未完成預覽，跨版本舊預覽不得直接套用。
 3. 在維護時段以獨立部署交易增量更新既有更正程序，保留查詢介面、物件、資料與授權。只接受已知前版或已套用目標版本，後者驗證後略過。失敗回滾。核對定義、授權、Dry-Run 及隔離環境的成功、拒絕、重送、漂移和失敗回復。
 4. 回復時停止更正，先查明在途結果。僅對已知升級版本還原前版程序並核對授權，已是前版則略過。禁止 DROP 操作表、角色、核銷或稽核資料。版本回復不撤銷已提交的扣退堂。重查結果、票券與會員摘要，保留前後差異，異常時維持停用。
+
+## Wave 3 隔離驗證
+
+2026-12-30，`CreditCorrectionPhase09SqlTests.cs` 6/6。參見[本機驗證](verification/09-integration.md#wave-3-本機驗證)及[部署手冊](09-deployment-runbook.md)。使用 Git HEAD 的 03 安裝內容，替換為 GUID 後綴物件與合成課程時間，於同一測試命名範圍比對版本雜湊。隔離程序以 SESSION_CONTEXT 模擬另一登入，正式腳本使用 ORIGINAL_LOGIN()。正式機仍需分別核對具名登入及角色權限。
+
+- [唯讀診斷](../SQL/09-credit-correction-dry-run.sql) 的 `@target` 預設 NULL，`@action` 預設 Reverse，恢復用 Consume。Paid 須有付款時間，UnPaid 須為空，均不比較付款時間與開課截止點。回傳 eligible、reason_code、review_note、關聯及預計餘額。09-16 檢查腳本文字、前後快照及操作筆數，不使用寫入後回滾模擬唯讀。拒絕樣本的資料異動由測試交易另行建立並回滾。
+- [增量升級](../SQL/09-credit-correction-upgrade.sql) 與[版本回復](../SQL/09-credit-correction-upgrade.rollback.sql) 均預設 `@PreviewOnly = 1`。僅 ALTER 更正程序。以 UTF-16LE、LF、正規化 ALTER 標頭核對更正程序 SHA-256，另核對 lookup 定義、操作表欄位、防重索引及兩支程序的角色 EXECUTE 授權。回復後 Result 可查已提交的操作，重跑為 SKIP。
+- 09-17 驗證未付款及晚補款各一次 Reverse、Consume。原扣與兩筆人工紀錄共三筆，餘額 1 → 2 → 1，摘要一致。Apply 重送回相同結果。拒絕非原登入（51005）、付款後指紋漂移（51014）、恢復會耗盡（51013）。在隔離操作表加入 CHECK 模擬最後寫入失敗（547），票券、核銷、摘要與先前預覽均維持原狀。
+- Preview 及 Apply 不接受外層交易（51018）。相同 operation_id 的 Preview 重複會拒絕（51006），請先 Result 查詢。舊版未完成預覽不跨版本使用。部署預覽只列 pending_previews 筆數，操作人須先逐筆確認。腳本不清除預覽或歷史。

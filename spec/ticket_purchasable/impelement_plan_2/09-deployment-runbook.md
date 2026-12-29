@@ -2,7 +2,7 @@
 
 [主計畫](README.md) · [分波規格](09-integration.md) · [09-11、09-12 驗收](verification/09-integration.md) · [Credit](09-credit-correction.md)
 
-本手冊供 Wave 2～3 準備與演練。尚未部署、啟用或簽核。每一環境獨立記錄操作人、核准範圍、時間、版本、目標資料庫與證據位置。任一步驟無法確認安全條件時停止，保留現況及輸出，釐清後從預檢重新開始。
+[Wave 3 隔離演練](verification/09-integration.md#wave-3-本機驗證)已通過。09-11、09-12 部分執行，待正式機部署、實機門禁及人工 Smoke Test 簽核。每一環境獨立記錄操作人、核准範圍、時間、版本、目標資料庫與證據位置。任一步驟無法確認安全條件時停止，保留現況及輸出，釐清後從預檢重新開始。
 
 ## 1. 隔離環境驗證
 
@@ -17,7 +17,7 @@
 
 | 目標 | 補建前檢查 |
 |---|---|
-| dbo.sdt_profile(usr_id) | 必須有單欄 usr_id 有效 PK，缺失、失效或鍵不符均 Hard Stop。 |
+| dbo.sdt_profile(usr_id) | 必須有單欄 usr_id 有效叢集 PK，缺失、失效或鍵不符均 Hard Stop。 |
 | dbo.orders(orders_id) | 必須有 orders_id 本身的有效 Unique 保證。僅複合唯一、篩選唯一或普通索引均不充分，異常 Hard Stop。 |
 | dbo.order_items(orders_sn) | 需有 orders_sn 首鍵存取路徑，預設名稱 IX_order_items_orders_sn。 |
 | dbo.sdt_ticket_pass(orders_sn) | 需有 orders_sn 首鍵存取路徑，預設名稱 IX_sdt_ticket_pass_orders_sn。 |
@@ -28,7 +28,7 @@
 ## 3. 維護時段與索引
 
 1. 暫停相關寫入與背景工作，確認在途交易已處理，避免其他執行個體同時套用。以獨立連線、關閉隱含交易重查環境。記錄前版與操作前狀態。
-2. 僅用已完成 Wave 2 審查的 [05-payment-indexes.sql](../SQL/05-payment-indexes.sql)。Step 1.5 時舊版預設 0，不可直接執行。確認新版預設 1 及兩個硬性停止檢查，再明確以 `@PreviewOnly = 1` 預覽。
+2. 僅用已完成 Wave 2 審查的 [05-payment-indexes.sql](../SQL/05-payment-indexes.sql)。使用無外層交易、關閉 IMPLICIT_TRANSACTIONS 的專用連線。預設 `@PreviewOnly = 1`，讀取 PlannedAction。51000 連線模式錯誤、51002 缺有效叢集 PK、51003 缺單欄唯一保證均立即停止。
 3. 保存資料庫、時間、五列現有名稱、預定名稱與動作。只接受符合預期的 SKIP／CREATE。MISSING、CONFLICT、同名錯鍵、筆數異常或非預期 DDL 均停止。五列全 SKIP 可略過 Apply。
 4. 確認範圍後才以 `@PreviewOnly = 0` Apply，僅補缺少的非唯一非叢集索引。中斷時記錄已提交項目，不假定整批回滾，不刪既有索引。
 5. 重跑 `@PreviewOnly = 1` 必須恰為五列 SKIP，再次核對 PK、Unique 並保存證據，否則不進入下一階段。
@@ -36,6 +36,17 @@
 ## 4. Credit 增量升級與版本切換
 
 - 如本次包含 Credit，先停用更正入口，確認既有物件、權限及前版符合[升級規格](09-credit-correction.md)，完成零寫入診斷、升級及回讀。若延期，記錄原因及未啟用狀態，不宣稱已部署。缺少前置物件不可用原安裝腳本補跑。
+
+### Credit 操作順序
+
+1. 確認伺服器及目標 GymDB，保存兩支程序完整定義、版本雜湊、角色成員、授權、未完成操作及交易基準。以 Result 查明在途結果，待逐筆核對完成才切換。隔離演練使用測試物件，本機 GymDB 未常設 03 程序。
+2. 用有唯讀權限的帳號執行 [09-credit-correction-dry-run.sql](../SQL/09-credit-correction-dry-run.sql)。將 `@target` 改為核准的 usage_sn，`@action` 選 Reverse 或 Consume（恢復）。預設空目標會回 MissingUsage。核對票號、雙鍵、Owner、付款、占用、歷史及前後額。拒絕或結果與預期不符時停止，不用會寫操作表的 Preview 代替診斷。
+3. 專用連線、無外層交易且關閉隱含交易。執行 [09-credit-correction-upgrade.sql](../SQL/09-credit-correction-upgrade.sql)，保留預設 `@PreviewOnly = 1`。記錄 database_name、current_hash、target_hash、deployment_status 及 pending_previews。預覽也會取得交易範圍的日曆應用鎖。51100～51106 代表環境、取鎖、前置物件、授權或版本檢核失敗，立即停止。未知版本及缺少回復定義不得強制覆寫。
+4. SKIP 表示已是目標版本。PREVIEW 經核准後僅在本次執行副本改為 `@PreviewOnly = 0`，確認 APPLIED 且無交易錯誤。重跑預覽須 SKIP，核對兩支程序的 EXECUTE 授權及唯讀診斷。舊預覽不得沿用。人工更正另經授權，以同一具名登入、唯一操作編號及原因 Preview，核對後才 Apply，結果不明用 Result。
+5. 如需回復，保持入口停用，使用 [09-credit-correction-upgrade.rollback.sql](../SQL/09-credit-correction-upgrade.rollback.sql) 同樣先 1 預覽，再核准改 0，最後重跑 1 確認 SKIP。比對前版雜湊、授權、Result、餘額與歷史。不得刪除操作表或沖掉已完成交易。
+
+### D7 前後端協調切換
+
 - 維持寫入暫停。先部署攜帶 Bearer 的前端或與 API 同步切換，核對實際載入版本與快取。舊前端仍在使用或無法確認時停止開放購票。
 - 協調所有 API、門禁、收款、驗票及結算實例。禁止新購票發券流程搭配補款會再次發券的舊服務。版本、權限、設定及排程一致後才開放受控 Smoke Test。
 
@@ -51,6 +62,13 @@
 | 環境與維運 | 監看錯誤、阻塞、死結及背景工作。核對五索引與適用的 Credit 版本、授權及診斷，不對正式資料試做沖銷。 |
 
 保存各項輸入代號、預期與實際結果。必要項目未通過不得全面放行。經確認後逐步恢復寫入及排程，監看首批交易，分列部署、啟用、人工驗收與簽核時間。
+
+### 正式機人工檢查清單
+
+- [ ] 09-11 記錄環境、操作人、核准人、維護時段、備份、版本、權限、五索引 SKIP、課程開關與起算日。
+- [ ] 核對前端快取及 Bearer、後端 JWT sub、門禁與背景服務版本一致。實機驗證進出場、票號及扣次，保存去識別化證據。
+- [ ] 09-12 核對相容回復版本、隔離演練證據及正式機收款、使用、取消、餘額與稽核基準。正式機不注入故障。
+- [ ] 記錄各項 Smoke Test 預期與實際、差異處理、人工簽核人、時間及證據位置。未完成項目維持待驗收。
 
 ## 6. 停止與回復
 

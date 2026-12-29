@@ -6,24 +6,35 @@
 
 | 編號 | 前置條件與操作 | 預期結果 | 結果 |
 |---|---|---|---|
-| 09-01 | 註冊併購與購物車分別建立未付款月票，進場後補款再重讀 | 每單只發一張票，成功進場記錄正確票號。補款按原價清償，票號及原效期不變 | 未執行 |
-| 09-02 | A 使用中，同順位 B 早成立未付款，C 晚成立已付款。於 C 付款後清償 B，再使 A 到期 | 補款前後當前票均為 A，欠款篩選同步更新。到期後 B 先接續，進場與列表一致 | 未執行 |
-| 09-03 | 同單買三張單次票，依次完成使用和結算，在第一張用完後收款 | 同順位按 pass_sn 升冪使用。整筆收款一次，不恢復第一張，也不改變後續順序 | 未執行 |
-| 09-04 | 一般票較早成立，直接續約票較晚且未付款。來源分別自然到期、提前耗盡 | 在兩張皆符合條件時優先直接續約。提前訂立的續約票分別於到期次日、耗盡當日接續 | 未執行 |
-| 09-05 | 相鄰課程需補結算，前票剩最後一次，下一張合格票未付款。重送結算再驗票 | 前票只扣一次，重驗使用接續票，當前方案與出席紀錄一致，不因欠款拒絕 | 未執行 |
-| 09-06 | 取消未使用的有效未付款票，填原因並重讀一般候補、欠款與稽核 | 整單取消且保留歷史，原票不可再用。合格候補依序接續，欠款移除一次，原因與操作人可追溯 | 未執行 |
-| 09-07 | 分別以已使用、仍綁定續約票及使用歸屬不明的訂單嘗試取消 | 前兩者拒絕，第三者暫停交人工核對。三者皆保留欠款，不得部分取消 | 未執行 |
-| 09-08 | 停用欠款會員，方案下架後由有權限櫃台清償，再嘗試進場 | 按原成交額收款，未付款篩選移除已清償者，帳號維持停用且不得進場 | 未執行 |
-| 09-09 | 從兩個操作端並行補款及取消；另案模擬取消稽核寫入失敗 | 每筆僅有一個一致結果，不重複收款或發券。稽核失敗時取消與接續變更一併回復 | 未執行 |
-| 09-10 | 回歸已付款購票、資格不符的拒絕、重試扣次及已識別者出場 | 已付款權益不變，資格限制生效，未重複扣次，出場不受付款狀態阻擋 | 未執行 |
-| 09-11 | 在測試環境核對前後端版本、資料庫權限及課程設定，演練部署後購票、驗票與補款，依[方案 B 檢查步驟](../09-integration.md#phase-05-方案-b-上線前檢查)核對五項索引及測試環境實際執行計畫 | 版本及啟用狀態可追溯，各服務選到相同票號。附五項索引結果與實際 Seek 證據，必要時附測試環境短期鎖定事件。正式機索引對齊另記部署結果。未通過的環境不得標示驗收完成 | 部分執行。測試環境五索引、8+1 實際計畫、IO 及短期 XE 已核對，見[本機證據](#wave-2-本機驗證)。待正式環境索引、版本、權限、課程設定、部署演練及人工驗收。<br>`Payment_09_15_05_14_ShouldBindExactAnsiOrderKeysWithoutTruncation`（1 例）<br>`Payment_09_15_05_14_ShouldRemoveXeOnAbort`（2 例）<br>`Payment_09_15_05_15_ShouldSerializeAtOwner`（12 例） |
-| 09-12 | 在隔離環境模擬部署異常，依回復步驟重查已付款及已扣次訂單 | 停止受影響寫入並保留交易，恢復後比對金額、票數、堂數及稽核一致，無重複操作 | 未執行 |
+| 09-01 | 註冊併購與購物車分別建立未付款月票，進場後補款再重讀 | 每單只發一張票，成功進場記錄正確票號。補款按原價清償，票號及原效期不變 | 通過。兩入口各發一張，進場與收款後票號、效期和票況一致。<br>`Integration_09_01_02_13_ShouldEnterAndCollectOnce`（2 例） |
+| 09-02 | A 使用中，同順位 B 早成立未付款，C 晚成立已付款。於 C 付款後清償 B，再使 A 到期 | 補款前後當前票均為 A，欠款篩選同步更新。到期後 B 先接續，進場與列表一致 | 通過。先建 C 的票號但 B 訂單較早。收款前後 A 在用，欠款移除，到期由 B 接續，列表與進場一致。<br>`Integration_09_02_03_01_ShouldKeepQueueAcrossPaymentAndEntry`（1 例） |
+| 09-03 | 同單買三張單次票，依次完成使用和結算，在第一張用完後收款 | 同順位按 pass_sn 升冪使用。整筆收款一次，不恢復第一張，也不改變後續順序 | 通過。同單三張依票號結算，首張耗盡後整單收 900，三張最終均耗盡。<br>`Integration_09_03_05_03_ShouldSettleThreeSinglesAndCollectAfterFirst`（1 例） |
+| 09-04 | 一般票較早成立，直接續約票較晚且未付款。來源分別自然到期、提前耗盡 | 在兩張皆符合條件時優先直接續約。提前訂立的續約票分別於到期次日、耗盡當日接續 | 通過。自然到期次日及耗盡當日皆由未付款直接續約先接手。<br>`Integration_09_04_03_05_ShouldPreferUnpaidDirectRenewal`（2 例） |
+| 09-05 | 相鄰課程需補結算，前票剩最後一次，下一張合格票未付款。重送結算再驗票 | 前票只扣一次，重驗使用接續票，當前方案與出席紀錄一致，不因欠款拒絕 | 通過。相鄰課重送僅一次開門指令及一次扣次，下一堂使用未付款接續票。<br>`Integration_09_05_04_09_ShouldReplaySettlementAndRevalidate`（1 例） |
+| 09-06 | 取消未使用的有效未付款票，填原因並重讀一般候補、欠款與稽核 | 整單取消且保留歷史，原票不可再用。合格候補依序接續，欠款移除一次，原因與操作人可追溯 | 通過。整單取消保留歷史，候補接續，欠款移除，兩筆稽核同批且原因、操作者一致。<br>`Integration_09_06_06_02_ShouldPromoteAndRemoveDebtWithAudit`（1 例） |
+| 09-07 | 分別以已使用、仍綁定續約票及使用歸屬不明的訂單嘗試取消 | 前兩者拒絕，第三者暫停交人工核對。三者皆保留欠款，不得部分取消 | 通過。使用、續約綁定及歸屬不明皆拒絕，欠款保留，未部分取消。<br>`Integration_09_07_06_04_ShouldKeepWholeDebtOnRejection`（3 例） |
+| 09-08 | 停用欠款會員，方案下架後由有權限櫃台清償，再嘗試進場 | 按原成交額收款，未付款篩選移除已清償者，帳號維持停用且不得進場 | 通過。停用並下架後由 Staff 收原額，欠款清除，帳號停用且禁止進場。<br>`Integration_09_08_05_08_ShouldCollectDelistedWithoutRestoringAccess`（1 例） |
+| 09-09 | 從兩個操作端並行補款及取消；另案模擬取消稽核寫入失敗 | 每筆僅有一個一致結果，不重複收款或發券。稽核失敗時取消與接續變更一併回復 | 通過。兩種競爭先後及稽核失敗回滾均通過，重用 06-11、06-10／23 測試。<br>`Integration_09_09_06_11_ShouldSerializeOrRollBack`（3 例） |
+| 09-10 | 回歸已付款購票、資格不符的拒絕、重試扣次及已識別者出場 | 已付款權益不變，資格限制生效，未重複扣次，出場不受付款狀態阻擋 | 通過。已付購票成功、不符資格拒絕，重跑結算扣一次，耗盡後仍可出場。<br>`Integration_09_10_02_09_ShouldPreservePaidAdmissionDebitRetryAndExit`（1 例） |
+| 09-11 | 在測試環境核對前後端版本、資料庫權限及課程設定，演練部署後購票、驗票與補款，依[方案 B 檢查步驟](../09-integration.md#phase-05-方案-b-上線前檢查)核對五項索引及測試環境實際執行計畫 | 版本及啟用狀態可追溯，各服務選到相同票號。附五項索引結果與實際 Seek 證據，必要時附測試環境短期鎖定事件。正式機索引對齊另記部署結果。未通過的環境不得標示驗收完成 | 部分執行（測試／隔離環境自動化證據齊備，待正式機部署、實機門禁與人工 Smoke Test 簽核）。已核對 [Wave 2 五索引、8+1 實際計畫及 IO](#wave-2-本機驗證) 與 [Wave 3 重驗](#wave-3-本機驗證)。正式機仍須核對版本、啟用設定、索引及權限。<br>`Payment_09_15_05_14_ShouldBindExactAnsiOrderKeysWithoutTruncation`（1 例）<br>`Payment_09_15_05_14_ShouldRemoveXeOnAbort`（2 例）<br>`Payment_09_15_05_15_ShouldSerializeAtOwner`（12 例） |
+| 09-12 | 在隔離環境模擬部署異常，依回復步驟重查已付款及已扣次訂單 | 停止受影響寫入並保留交易，恢復後比對金額、票數、堂數及稽核一致，無重複操作 | 部分執行（測試／隔離環境自動化證據齊備，待正式機部署、實機門禁與人工 Smoke Test 簽核）。索引 Hard Stop、ALTER 中斷、升級／回復／重跑後入帳與扣次一致。<br>`Deployment_09_12_09_11_ShouldStopAndRecoverWithoutLosingReceiptOrUsage`（1 例） |
 | 09-13 | Wave 1，對兩支購票 API 及各自 Handler 分測有效 Admin、匿名、無效 Token、Staff、Student、Instructor、缺 sub、帳號不存在、停用或角色撤銷。對照 [08-17](08-ui.md)及 [05-09](05-payment.md) | 合格 Admin 對合法請求 GET、POST 均 200。未登入或 Token 無效 401，已登入但不符資格 403，不要求額外業務錯誤碼。直接呼叫 Handler 同樣在業務前拒絕無權者。拒絕無訂單、發券或快照寫入，GET 純唯讀。Staff 原收款／取消權限保留 | 通過。HTTP 20 例驗證匿名及無效 Token 401、無權或失效身分 403、Admin 200。拒絕與 GET 均無寫入或更新鎖。Handler 7 例核對業務前拒絕及合法 GET。<br>`Purchase_09_13_08_17_ShouldCheckActorBeforeBusinessAccess`（7 例）<br>`Purchase_09_13_08_17_ShouldRequireActiveAdmin`（20 例） |
 | 09-14 | Wave 1，分測註冊併購與購物車，核對 JWT sub、前端授權、購票資格錯誤、取消 GET 與 POST 結果不明。對照 [02-01、02-05](02-issuance.md)及 [08-17](08-ui.md) | 正式碼 ADMIN_PLACEHOLDER 零命中，主檔、明細、票券建立／異動者符合實際操作者。兩請求帶 Bearer，401 更新成功僅重試一次，失敗或再次 401 登出。403 提示 Admin 且保留登入。OrderApiError 保留原 status、errorCode 與 errorMessage，資格失效重查。AbortSignal 中止不誤報。斷線、500、結果不明均無自動重送 | 通過。兩入口忽略偽造 ID，訂單與明細建立／異動者、票券建立者皆為 JWT sub。前端 16 例驗證 Bearer、401 單次更新、403 保留登入、200／409 錯誤、中止及不重送。<br>`Purchase_09_14_02_01_02_05_ShouldPersistJwtSubject`（2 例）<br>`Purchase_09_14_08_17_GET_ShouldSendBearer`<br>`Purchase_09_14_08_17_GET_ShouldRefreshOnce_success`<br>`Purchase_09_14_08_17_GET_ShouldRefreshOnce_failedRefresh`<br>`Purchase_09_14_08_17_GET_ShouldRefreshOnce_second401`<br>`Purchase_09_14_08_17_GET_ShouldKeepLoginOn403`<br>`Purchase_09_14_08_17_POST_ShouldSendBearer`<br>`Purchase_09_14_08_17_POST_ShouldRefreshOnce_success`<br>`Purchase_09_14_08_17_POST_ShouldRefreshOnce_failedRefresh`<br>`Purchase_09_14_08_17_POST_ShouldRefreshOnce_second401`<br>`Purchase_09_14_08_17_POST_ShouldKeepLoginOn403`<br>`Purchase_09_14_02_05_ShouldPreserveOrderApiError_200`<br>`Purchase_09_14_02_05_ShouldPreserveOrderApiError_409`<br>`Purchase_09_14_08_17_ShouldNeverReplayPost_offline`<br>`Purchase_09_14_08_17_ShouldNeverReplayPost_500`<br>`Purchase_09_14_08_17_ShouldNeverReplayPost_truncated`<br>`Purchase_09_14_08_17_ShouldForwardAbortSignal` |
 | 09-15 | Wave 2，依[取鎖規格](../09-integration.md#09-15-測試環境鎖序證據)強制補款與購票、進場、取消各交換先後，同會員與不同會員分測，另模擬中止。對照 [05-14、05-15](05-payment.md)、[06-11](06-cancellation.md)及 09-09、09-11 | 根鎖等待與重驗、集合鎖序及釋放正確，不同會員無非預期互阻。購票才發券，補款不重排，進場票正確，補款與取消僅一方提交。無逆序、重複入帳、非預期死結或部分提交。附短期 XE 事件與正常／中止清理證據 | 通過。三種競爭各分雙向及同／不同會員，共 12 組。正常、例外與逾時均清除 XE，見[本機證據](#wave-2-本機驗證)。<br>`Payment_09_15_05_14_ShouldBindExactAnsiOrderKeysWithoutTruncation`（1 例）<br>`Payment_09_15_05_14_ShouldRemoveXeOnAbort`（2 例）<br>`Payment_09_15_05_15_ShouldSerializeAtOwner`（12 例） |
-| 09-16 | Wave 3，按[資格矩陣](../09-credit-correction.md#資格矩陣)診斷兩種合法付款配對、晚補款、錯鍵、跨人、狀態不符、餘額與占用衝突。對照 [04-06、04-07](04-access.md)及 [06-04](06-cancellation.md) | Dry-Run 回傳指定單筆的資格、拒絕原因、前後額及關聯證據。合法晚補款與未付款均可評估。全程零 DDL／DML、零操作紀錄，不取得更新鎖。SQL 案無 HTTP 狀態碼 | 未執行 |
-| 09-17 | Wave 3，隔離環境演練 Credit 增量升級、同人 Preview／Apply／Result、Reverse／Reinstate、重送、跨登入、過時預覽、部分失敗與版本回復。對照 09-12、09-16、[06-04](06-cancellation.md) | 一次更正一堂，原核銷保留，票券、摘要、核銷及操作結果同交易提交。完成後重送回原結果，不重複扣退。拒絕或失敗無部分異動，回復保留歷史及權限，保存 SQL 錯誤號與原因 | 未執行 |
+| 09-16 | Wave 3，按[資格矩陣](../09-credit-correction.md#資格矩陣)診斷兩種合法付款配對、晚補款、錯鍵、跨人、狀態不符、餘額與占用衝突。對照 [04-06、04-07](04-access.md)及 [06-04](06-cancellation.md) | Dry-Run 回傳指定單筆的資格、拒絕原因、前後額及關聯證據。合法晚補款與未付款均可評估。全程零 DDL／DML、零操作紀錄，不取得更新鎖。SQL 案無 HTTP 狀態碼 | 通過。三組付款情境及異常診斷均保留資料快照，操作表 0 筆。<br>`Credit_09_16_04_06_ShouldDiagnoseWithoutWrites`（3 例） |
+| 09-17 | Wave 3，隔離環境演練 Credit 增量升級、同人 Preview／Apply／Result、Reverse／Reinstate、重送、跨登入、過時預覽、部分失敗與版本回復。對照 09-12、09-16、[06-04](06-cancellation.md) | 一次更正一堂，原核銷保留，票券、摘要、核銷及操作結果同交易提交。完成後重送回原結果，不重複扣退。拒絕或失敗無部分異動，回復保留歷史及權限，保存 SQL 錯誤號與原因 | 通過。未付款與晚補款扣退、同人限制、重送、漂移、餘額、失敗回滾及歷史保留見 [Credit 證據](../09-credit-correction.md#wave-3-隔離驗證)。<br>`Credit_09_17_06_04_ShouldCorrectAndRestoreOnce`、`Credit_09_17_ShouldRejectDriftAndDepletion`（共 3 例） |
 | 09-18 | Wave 1，逐一補驗下表五個殘留條件，先測試再判定缺陷。交叉核對 09-03、09-07、09-08、09-09 | 五案各有獨立輸入、結果及狀態比對，任一缺證不得結案。沿用既有付款異動欄位及取消稽核，不新增購票／補款稽核列 | 通過。五案 23 例，逐案輸入、結果與實際方法見下表。 |
+
+## Wave 3 本機驗證
+
+2026-12-30，後端 `e3b6395`、文件 `4d5d490` 加本機工作樹。16 案通過、2 案部分執行。09-13～15、18 沿用上表逐案證據，本輪後端全量重驗通過。09-14 前端沿用 Wave 1，未重跑前端建置、型別或測試。正式機尚未部署或簽核。
+
+- 在後端根目錄執行 `dotnet build gym-system-backend.slnx --no-restore --no-incremental`，exit 0，16.6 秒。0 錯誤，既有 NU1902、NU1903 各 3 處及 xUnit2031 共 5 處，無新增警告。日誌 `%TEMP%\gym09w3-f_impry4\run.log`。
+- 僅測試子程序設定 `TEST_DB_CONNECTION`，執行 `dotnet test gym-system-backend.slnx --no-restore --no-build --logger trx --results-directory %TEMP%\gym09w3-1s1lx7au`，exit 0，122.7 秒。Application 425/425、API 681/681，共 1,106/1,106，0 Failed、0 Skip。該目錄保留 run.log 與兩份 TRX。新增 23 例含跨流程 16、部署 1、Credit 6，09-11 引用既有技術證據及 09-12，不重複計數。
+- 初跑三組 XE 截斷，未採計該輪證據。未調整 Wave 2 檔案或斷言，後兩輪皆無截斷。最終 12 組共 6,902 筆，逐組 totalEventsProcessed、eventCount 與 XML 事件數相同，truncated、droppedCount 均 0。事件檔在 `%TEMP%\GymWave2\<情境>\<runId>\events.xml`，依本輪 TRX 時段核對。
+- 測試時鐘調為結算門檻後 1 秒。預覽核對五列 PlannedAction 全部 SKIP，測試更新以 SELECT @@ROWCOUNT 核對一筆。09-12 以隱藏中繼資料模擬缺 PK／Unique（51002／51003），在隔離 ALTER 後注入 51909，驗證交易回滾、前版 SKIP、升級、回復、再升級及重跑 SKIP。比對原收款、票券、摘要、操作及核銷快照，扣次仍一筆，無新增訂單稽核。
+- GymDB 測前後 TPTEST_ 592 位、C0001 稽核 1 筆，帳號 ID 集合及該稽核內容雜湊一致。訂單／明細／票券 845／859／915，測試孤立關聯各 0。核銷／占用／出席 1／0／8，工作／項目 3／5，設備紀錄／課表／方案 23／81／435。無額外 XE、Credit 隔離物件或角色。可見使用者程序前後均 0，定義摘要一致。
+- 依[部署手冊](../09-deployment-runbook.md)逐環境保存正式機檢核與簽核。隔離資料、模擬登入及門禁指令僅作自動化證據。
 
 ## Wave 2 本機驗證
 
