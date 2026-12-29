@@ -8,10 +8,10 @@
 
 | 編號 | 操作 | 預期結果 | 結果 |
 |---|---|---|---|
-| 05-01 | 從任一張票開啟收款確認，查詢欠款合計 | 顯示全單三張共 900 元，欠款只計一次 | 部分執行。三票共 900 元，按一筆明細清償。欠款查詢及任一票開啟確認畫面待 07、08。<br>1 例通過<br>`Payment_05_01_ShouldCollectThreeTicketsAsOneReceivable` |
-| 05-02 | 嘗試只收一張或只付 300 元 | 介面不提供部分收款，後端不能產生部分入帳 | 部分執行。HTTP 送入部分金額不會部分入帳。收款介面待 08。<br>2 例通過<br>`Payment_05_02_ShouldNeverPartiallySettleOneOfThreeTickets`（2 例） |
+| 05-01 | 從任一張票開啟收款確認，查詢欠款合計 | 顯示全單三張共 900 元，欠款只計一次 | 通過。三票共 900 元，按一筆明細清償。[07-16](07-queries.md) 已核對三張票連至同一訂單、欠款合計 900 元。<br>1 例通過<br>`Payment_05_01_ShouldCollectThreeTicketsAsOneReceivable`<br>2026-12-29 [Phase 08 08-05](08-ui.md) 自動化通過。P08-C 同單三張共 900 元，P08-11U 不同票入口指向同單。Admin 以 Chrome 代測 P08-Z05，訂單與三張票逐一開窗，均顯示同單三張共 900 元，返回共零次 POST。<br>`Pay_08_05_05_01_05_02_ShouldConfirmEntireOrder_WhenOpenedFromAnyPass`<br>`Account_08_01_05_01_ShouldKeepFullAccount_WhenThreePassesShareDebt` |
+| 05-02 | 嘗試只收一張或只付 300 元 | 介面不提供部分收款，後端不能產生部分入帳 | 通過。HTTP 送入部分金額不會部分入帳。<br>2 例通過<br>`Payment_05_02_ShouldNeverPartiallySettleOneOfThreeTickets`（2 例）<br>2026-12-29 [Phase 08 08-05、08-07](08-ui.md) 自動化通過。P08-C3 僅一次全單收款。P08-Z05 四入口均無金額編輯或單張選取，返回未送 POST。另從票列確認一次，僅送 Cash，204 後全單清償。<br>`Pay_08_05_05_01_05_02_ShouldConfirmEntireOrder_WhenOpenedFromAnyPass`<br>`Pay_08_06_05_08_05_02_ShouldPostCashOnly_WhenCollectingExistingOrder` |
 | 05-03 | A 已用完，B、C 尚未使用，方案調價後補款 | 仍一次收 900 元，訂單與全部明細已付款，各票使用狀態不變 | 部分執行。調價後按 1,960 元收取耗盡或過期舊單，保留他單快照。三張單次票中一張用完且調價的組合待 09。<br>4 例通過<br>`Payment_05_03_ShouldCollectOriginalAmountAfterPriceIncrease`<br>`Payment_05_03_ShouldKeepEndedPassAndOriginalAmount`（2 例）<br>`Payment_05_03_ShouldNotOverwriteActiveSnapshotForHistoricalDebt` |
-| 05-04 | 兩個操作端從不同票同時確認收款 | 只有一次收款成功，無重複發券或入帳 | 部分執行。兩名操作者交換先後，只有首筆成功，記憶體首筆失敗後可重試。從不同票開啟同單的雙端操作待 08。<br>3 例通過<br>`Payment_05_04_ShouldPreserveFirstReceiptWhenTwoOperatorsCompete`（2 例）<br>`Payment_05_04_ShouldWaitForFailedMemoryTransactionAndThenCollect` |
+| 05-04 | 兩個操作端從不同票同時確認收款 | 只有一次收款成功，無重複發券或入帳 | 通過。兩名操作者交換先後，只有首筆成功，記憶體首筆失敗後可重試。<br>3 例通過<br>`Payment_05_04_ShouldPreserveFirstReceiptWhenTwoOperatorsCompete`（2 例）<br>`Payment_05_04_ShouldWaitForFailedMemoryTransactionAndThenCollect`<br>2026-12-29 [Phase 08 08-07、08-08](08-ui.md) 自動化通過。P08-11U 由不同票開啟同單，A 成功、B 收到 409 並重查。原三票保留，欠款為零。<br>`Pay_08_07_05_04_ShouldSendOnceAndRefreshBoth_WhenDoubleClicked`<br>`Pay_08_08_05_04_ShouldRejectStaleConfirmationAndRefresh_WhenOtherDeskPaid` |
 
 ## 議題 03 資格變動後的收款
 
@@ -22,7 +22,7 @@
 | 05-05 | 方案下架後補款 | 仍能收取訂單原價，無須重新上架 | 通過。方案下架後按原額清償，快照未被其他訂單取代。<br>2 例通過<br>`Payment_05_05_ShouldCollectDelistedPlanWithoutReplacingAnotherSnapshot`<br>`Payment_05_05_ShouldSettleAfterDelisting` |
 | 05-06 | 新會員優惠資格失效後補款 | 按原優惠成交額收款，不改為一般售價 | 通過。新會員期限屆滿或已有購買紀錄，保留原優惠成交額。<br>4 例通過<br>`Payment_05_06_ShouldCollectAfterEligibilityLapses`<br>`Payment_05_06_ShouldKeepDiscountAfterNewOnlyExpires`（2 例）<br>`Payment_05_06_ShouldKeepDiscountWhenNewOnlyExpires` |
 | 05-07 | 超過續約優惠期限後補款 | 保留原續約價、來源及接續日期 | 通過。逾期續約仍按原價收款，來源及接續日期不變。<br>1 例通過<br>`Payment_05_07_ShouldKeepExpiredRenewalTerms` |
-| 05-08 | 停用會員帳號，櫃台從未付款篩選找到訂單並收款，再驗證進場 | 原額收款成功，帳號維持停用，失效權益未恢復，進場仍拒絕 | 部分執行（待 Phase 08 前端畫面）。篩選找到停用會員，取帳務 OrderId 正式收款 100，欠款歸零並移出，帳號仍停用，進場回 GYM_ACCOUNT_INACTIVE。<br>`List_05_08_ShouldCollectFromDisabledMemberAccount`（1 例）<br>`Payment_05_08_ShouldCollectWithoutReactivatingStudent`（1 例）<br>`Payment_05_08_ShouldStillDenyAdmissionAfterDisabledMemberPays`（1 例）<br>[2026-12-29 Phase 07 本機 TRX](07-queries.md#2026-12-29-本機後端驗證) |
+| 05-08 | 停用會員帳號，櫃台從未付款篩選找到訂單並收款，再驗證進場 | 原額收款成功，帳號維持停用，失效權益未恢復，進場仍拒絕 | 通過。篩選找到停用會員，取帳務 OrderId 正式收款 100，欠款歸零並移出，帳號仍停用，進場回 GYM_ACCOUNT_INACTIVE。另見 [08-16 複核](08-ui.md#08-16-複核與補驗)，P08-R06 由未付款篩選進入，原額 1,960 元收款 204，會員仍停用且票券仍為 0/10。此次未重測進場。<br>`List_05_08_ShouldCollectFromDisabledMemberAccount`（1 例）<br>`Payment_05_08_ShouldCollectWithoutReactivatingStudent`（1 例）<br>`Payment_05_08_ShouldStillDenyAdmissionAfterDisabledMemberPays`（1 例）<br>[2026-12-29 Phase 07 本機 TRX](07-queries.md#2026-12-29-本機後端驗證)<br>2026-12-29 [Phase 08 08-06、08-07、08-22](08-ui.md) 自動化通過。P08-F 操作者確認未付款列表與補款，SQL 核對原額 1,960 元，仍停用、已過期且僅一票。入場拒絕沿用既有後端聯測，未重做實體門禁。<br>`BuyTicket_02_05_08_14_ShouldKeepExistingDebt_WhenContinuingWithEligiblePlan`<br>`Pay_08_06_05_08_05_02_ShouldPostCashOnly_WhenCollectingExistingOrder`<br>`Pay_08_06_05_08_ShouldKeepOriginalPrice_WhenPlanEndedAndPassExpired`<br>`Pay_08_07_05_08_ShouldRefreshSavedListAfterLastPayment_WhenMemberIsDisabled`<br>`StudentList_08_02_08_22_05_08_ShouldKeepKeywordAndCurrentPaidPass_WhenFilteringDebtors`<br>`StudentList_08_22_05_08_ShouldRestoreSavedQuery_WhenReturningAfterCollection` |
 | 05-09 | 無收款權限者對停用會員的訂單直接呼叫付款 API | 拒絕收款，欠款、帳號及票券不變 | 部分執行。HTTP 與 Handler 驗證角色、操作者啟用狀態及稽核身分。無權限者對停用會員送單的組合待 09。<br>13 例通過<br>`Payment_05_09_ShouldEnforcePermissionInHandler`（6 例）<br>`Payment_05_09_ShouldUseAuthenticatedActiveOperator`（7 例） |
 | 05-10 | 快照指向有效 A，另有不同訂單的同順位候補 B、C。B 較早成立、較晚收款，對照收款前後資料並在 A 到期後選票 | 補繳候補 B 不改變 A 的快照票號及付款狀態，成立時間、pass_sn、票數及順位不變。A 到期後先選 B | 通過。補收 B 不替換 A，A 到期後先選 B。<br>1 例通過<br>`Payment_05_10_ShouldNotReplaceCurrentWhenEarlierQueuePaysLast` |
 
@@ -37,6 +37,17 @@
 | 05-13 | 模擬部分更新後例外、更新筆數少於鎖定筆數或快照同步後提交前失敗 | 回復主檔、全部明細、快照付款狀態及操作紀錄，不留下部分收款 | 部分執行。SQL 與記憶體均在快照同步後、提交前注入失敗並回復。中途更新失敗及影響筆數不足的注入待 09。<br>2 例通過<br>`Payment_05_13_ShouldRestoreMemoryAfterCommitFailure`<br>`Payment_05_13_ShouldUndoSnapshotAndPaymentWhenCommitFails` |
 | 05-14 | 追蹤付款 SQL、連線與交易識別碼，檢查實際計畫及鎖定事件。分測快照命中、指向他單（補繳已用完或已過期票）、無快照票及同單競爭 | 交易前預查 `orders.orders_buyer_id`（對應 `sdt_profile.usr_id`）。同一連線及交易內以 `WITH (UPDLOCK, HOLDLOCK)` 先由 `LockOwnerAsync` 鎖 `sdt_profile`，再單獨鎖 `orders`，最後一次集合鎖定全部 `order_items`。單筆與多筆明細取鎖查詢次數相同，不跨層 JOIN 取鎖、不逐鍵查詢、不取票券更新鎖。競爭交易在持有人根鎖等待，鎖後重驗歸屬及付款狀態。僅 `sdt_cur_ticket_id` 命中本單時直接更新 `sdt_profile.sdt_cur_ticket_payment_state = 'Paid'`，其餘快照不變。不發券、不呼叫 `ReconcileAsync`，不推進任何票券生命週期 | 部分執行。SQL 追蹤確認交易前預查、同連線三層鎖、根鎖等待及歸屬變更拒絕。快照分支另見 05-03、10、11。實際執行計畫及引擎鎖定事件待 09。<br>6 例通過<br>`Payment_05_14_ShouldLockOwnerThenHeaderThenAllItems`（2 例）<br>`Payment_05_14_ShouldNeverCallLifecycleService`<br>`Payment_05_14_ShouldPreserveOriginalPassWithoutReconcile`<br>`Payment_05_14_ShouldRejectChangedBuyerWithoutTakingAnotherRoot`<br>`Payment_05_14_ShouldWaitAtOwnerWithoutHoldingOrderLock` |
 | 05-15 | 同會員補款與購票並行，再測補款與進場並行 | 只有購票會發券，付款不改變候補順位或進場資格，無逆序回鎖持有人 | 部分執行。購票與進場分別和補款並行，張數、當前票及進場票正確。強制交換鎖定先後及逆序鎖事件查核待 09。<br>2 例通過<br>`Payment_05_15_ShouldSerializeAdmissionWithCollection`<br>`Payment_05_15_ShouldSerializePurchaseWithCollection`<br>2026-12-29 交叉參照 [06-11](06-cancellation.md)。`Cancel_06_11_05_15_ShouldSerializePaymentAndRepeat`（3 例）通過，涵蓋付款與取消交換先後及重複取消。05-15 原範圍與待驗項目保留。 |
+
+## [08 櫃台走查對照](08-ui.md)
+
+| 案例 | 對應項目 | 核對內容 |
+|---|---|---|
+| 05-01 | 08-05 | 任一票進入相同訂單，三張共 900 元只計一次 |
+| 05-02 | 08-05、08-07 | 不可選部分票或改金額，僅送整單 Cash |
+| 05-04 | 08-07、08-08 | 同單防重送，兩端從不同票送出，僅一端成功，另一端顯示拒絕並重查 |
+| 05-08 | 08-06、08-07、08-22 | 停用會員可依原條件查到、進詳情及按原額收款，最後欠款清償後移出。不新增帳號標籤或推測狀態 |
+
+2026-12-29 更新後共 10 案通過、5 案部分執行。05-01、05-02、05-04、05-08 已補走查，詳見 [08 第二輪證據](08-ui.md#第二輪驗收證據)。05-03、05-09、05-13～05-15 的剩餘情境不屬 Phase 08，沿用各案原分工。
 
 ## 跨階段聯測
 
@@ -54,7 +65,7 @@
 
 ## 2026-12-29 本機執行證據
 
-後端 `d4e299d`、文件 `b15eb65` 加工作樹變更。使用 .NET 10、SQL Server GymDB 隔離測試資料與記憶體替身。15 案中 6 案通過、9 案部分執行。補款與取消競爭另待 06-11。未部署，前端、實體門禁與人工驗收尚未執行。
+後端 `d4e299d`、文件 `b15eb65` 加工作樹變更。使用 .NET 10、SQL Server GymDB 隔離測試資料與記憶體替身。當時 15 案中 6 案通過、9 案部分執行。當時補款與取消競爭另待 06-11，未部署或執行前端、實體門禁與人工驗收。最新統計見上方 08 櫃台走查對照。
 
 - 後端根目錄執行 `dotnet build gym-system-backend.slnx --no-restore --no-incremental`，exit 0，14.80 秒。0 錯誤，既有 NU1902 × 3、NU1903 × 3、CreditReservation xUnit2031 × 5，0 新增警告。
 - 測試程序已設定 `TEST_DB_CONNECTION`。執行 `dotnet test gym-system-backend.slnx --no-build --no-restore` 並指定 TRX logger 及暫存目錄，exit 0，53.97 秒。Application 362/362、API 440/440，0 失敗、0 略過。

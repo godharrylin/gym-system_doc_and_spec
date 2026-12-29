@@ -14,8 +14,10 @@ R01–R03、R08、R16。透過註冊併購與既有會員購票兩條路徑測�
 | 02-02 | 先完成註冊且不購票，再由購物車送出一張未付款月票 | 註冊時未產生購票紀錄，購物車送出後只有一筆訂單、一筆明細與一張對應票，未寫入收款時間 | 通過<br>2 例通過<br>`Purchase_02_02_ShouldIssueOnce_WhenBuyingAfterRegistration`<br>`Purchase_02_02_ShouldKeepOriginalPass_WhenHiddenAndFamilyOperationsFail` |
 | 02-03 | 已有有效 A，另買未付款 B | A 的有效期及目前方案不變，B 以 UnActive 排隊，欠款包含 B | 通過<br>1 例通過<br>`Purchase_02_03_ShouldKeepCurrentPass_WhenAddingUnpaidMonthly` |
 | 02-04 | 分別經註冊及購物車購買已付款月票 | 每次均只發一張，付款時間有值，生效及到期日符合既有規則 | 通過<br>2 例通過<br>`Purchase_02_04_ShouldActivatePaidMonthly_WhenPurchased` |
-| 02-05 | 已有欠款，確認提醒後選擇符合資格的新方案並繼續購買 | 兩張訂單獨立，原欠款未被清償或覆寫，保留原票順序 | 部分執行（待 Phase 08 聯測欠款提醒及確認後送單）<br>1 例通過<br>`Purchase_02_05_ShouldPreserveDebt_WhenBuyingAgain` |
+| 02-05 | 已有欠款，確認提醒後選擇符合資格的新方案並繼續購買 | 兩張訂單獨立，原欠款未被清償或覆寫，保留原票順序 | 通過。<br>1 例通過<br>`Purchase_02_05_ShouldPreserveDebt_WhenBuyingAgain`<br>2026-12-29 [Phase 08 08-14、08-15、08-20](08-ui.md) 自動化通過。Admin 以 P08-B 核對兩筆欠款 2,210 元、前往帳務及繼續購票。新單獨立，舊欠款保留，逐筆補款後提醒消失。訂單獨立及票序併同既有後端證據核對。<br>`BuyTicket_08_14_02_05_ShouldShowBothDebtsAndAllowChoice_WhenOneCannotPay`<br>`BuyTicket_08_15_02_05_ShouldRequeryRemainingOrders_WhenReopenedAfterSettlement`<br>`BuyTicket_08_20_02_05_ShouldBlockUntilRetrySucceeds_WhenAccountUnavailable`<br>`BuyTicket_02_05_08_14_ShouldKeepExistingDebt_WhenContinuingWithEligiblePlan` |
 | 02-06 | 以符合資格的來源票購買未付款續約票 | renewed_from_pass_sn 指向正確來源，原票仍有效時續約票待啟用，補款不重建關聯 | 通過。未付款續約票保留原來源與候補狀態。<br>Phase 05 聯測 1 例通過<br>`Payment_02_06_ShouldKeepQueuedRenewalSource`<br>原驗證 6 例通過<br>`Purchase_02_06_ShouldBindActualSource_WhenPaymentStatesVary`<br>`Purchase_02_06_ShouldBindSource_WhenRenewalIsUnpaid`<br>`Purchase_02_06_ShouldRejectRenewal_WhenUnpaidMonthlyIsQueued` |
+
+**02-05 已完成 [08 前端聯測](08-ui.md)**　08-14 由 Admin 核對提醒、前往處理、繼續購票及送單，重查新舊訂單、原欠款及票序。08-15 分別核對清償一筆、全部清償及取消排除。[08-16 複核](08-ui.md#08-16-複核與補驗)以 Admin 查 P08-D，已取消單未觸發提醒。P08-R00 零元未付款仍提示一筆，P08-R16 新單成立後立即查到未付款單次票。另以 Admin 代測 P08-Z04，當前票已付仍提示候補欠款 1,960 元。模擬 canPay=false 後重開仍列原單，兩次均未建立新單。送單證據沿用 P08-B。合併既有後端證據與本輪走查，02 共 13 案通過。
 
 ## 數量與購買限制
 
@@ -34,7 +36,7 @@ R01–R03、R08、R16。透過註冊併購與既有會員購票兩條路徑測�
 | 02-12 | 對同一個只允許一次續約的來源並行送出兩筆續約請求 | 鎖定後重驗來源，僅一筆成功，失敗的一筆無殘留資料 | 通過<br>2 例通過<br>`Purchase_02_12_ShouldAllowOneRenewal_WhenSourceIsContested` |
 | 02-13 | 新會員併購及既有會員購票各自完成一次未付款發券，再清償原單 | 兩條路徑的票數、票號、使用紀錄與排序基準都不變，付款資料更新一次 | 通過。註冊併購與既有會員均只清償一次，原票及使用紀錄不變。<br>Phase 05 聯測 2 例通過<br>`Payment_02_13_ShouldSettleOnlyOnceWithoutReplacingUsedPass`（2 例） |
 
-2026-12-29 [Phase 05 正式補款聯測及 TRX](05-payment.md#跨階段聯測)完成後，12 案通過，02-05 待 08 前端提醒聯測。下方保留歷次執行紀錄。
+2026-12-29 [Phase 05 正式補款聯測及 TRX](05-payment.md#跨階段聯測)完成當時，12 案通過，02-05 尚待 08 前端提醒聯測，現已補驗。下方保留歷次執行紀錄。
 
 ## 驗收紀錄
 
