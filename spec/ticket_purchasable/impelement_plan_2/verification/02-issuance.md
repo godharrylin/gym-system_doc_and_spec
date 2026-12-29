@@ -15,7 +15,7 @@ R01–R03、R08、R16。透過註冊併購與既有會員購票兩條路徑測�
 | 02-03 | 已有有效 A，另買未付款 B | A 的有效期及目前方案不變，B 以 UnActive 排隊，欠款包含 B | 通過<br>1 例通過<br>`Purchase_02_03_ShouldKeepCurrentPass_WhenAddingUnpaidMonthly` |
 | 02-04 | 分別經註冊及購物車購買已付款月票 | 每次均只發一張，付款時間有值，生效及到期日符合既有規則 | 通過<br>2 例通過<br>`Purchase_02_04_ShouldActivatePaidMonthly_WhenPurchased` |
 | 02-05 | 已有欠款，確認提醒後選擇符合資格的新方案並繼續購買 | 兩張訂單獨立，原欠款未被清償或覆寫，保留原票順序 | 部分執行（待 Phase 08 聯測欠款提醒及確認後送單）<br>1 例通過<br>`Purchase_02_05_ShouldPreserveDebt_WhenBuyingAgain` |
-| 02-06 | 以符合資格的來源票購買未付款續約票 | renewed_from_pass_sn 指向正確來源，原票仍有效時續約票待啟用，補款不重建關聯 | 部分執行（待 Phase 05 聯測補款保留原續約關聯）<br>6 例通過<br>`Purchase_02_06_ShouldBindActualSource_WhenPaymentStatesVary`<br>`Purchase_02_06_ShouldBindSource_WhenRenewalIsUnpaid`<br>`Purchase_02_06_ShouldRejectRenewal_WhenUnpaidMonthlyIsQueued` |
+| 02-06 | 以符合資格的來源票購買未付款續約票 | renewed_from_pass_sn 指向正確來源，原票仍有效時續約票待啟用，補款不重建關聯 | 通過。未付款續約票保留原來源與候補狀態。<br>Phase 05 聯測 1 例通過<br>`Payment_02_06_ShouldKeepQueuedRenewalSource`<br>原驗證 6 例通過<br>`Purchase_02_06_ShouldBindActualSource_WhenPaymentStatesVary`<br>`Purchase_02_06_ShouldBindSource_WhenRenewalIsUnpaid`<br>`Purchase_02_06_ShouldRejectRenewal_WhenUnpaidMonthlyIsQueued` |
 
 ## 數量與購買限制
 
@@ -32,18 +32,20 @@ R01–R03、R08、R16。透過註冊併購與既有會員購票兩條路徑測�
 | 02-10 | 測試環境分別在明細寫入後、第三張票寫入前及生命週期更新失敗時中斷交易 | 各次皆完整回復，無孤立訂單、部分票券或錯誤的目前方案 | 通過<br>6 例通過<br>`Purchase_02_10_ShouldRollbackAllWrites_WhenInterrupted` |
 | 02-11 | 同一會員並行送出兩筆允許並存的一般票購買請求 | 成功的訂單各自按數量發券，重讀後只有一張當前票，其餘依序候補，無交叉關聯 | 通過<br>4 例通過<br>`Purchase_02_11_ShouldKeepOneUnpaidCurrent_WhenBothOrdersRace`<br>`Purchase_02_11_ShouldKeepOrdersSeparate_WhenBuyingConcurrently` |
 | 02-12 | 對同一個只允許一次續約的來源並行送出兩筆續約請求 | 鎖定後重驗來源，僅一筆成功，失敗的一筆無殘留資料 | 通過<br>2 例通過<br>`Purchase_02_12_ShouldAllowOneRenewal_WhenSourceIsContested` |
-| 02-13 | 新會員併購及既有會員購票各自完成一次未付款發券，再清償原單 | 兩條路徑的票數、票號、使用紀錄與排序基準都不變，付款資料更新一次 | 未執行（暫緩至 Phase 05 聯測） |
+| 02-13 | 新會員併購及既有會員購票各自完成一次未付款發券，再清償原單 | 兩條路徑的票數、票號、使用紀錄與排序基準都不變，付款資料更新一次 | 通過。註冊併購與既有會員均只清償一次，原票及使用紀錄不變。<br>Phase 05 聯測 2 例通過<br>`Payment_02_13_ShouldSettleOnlyOnceWithoutReplacingUsedPass`（2 例） |
+
+2026-12-29 [Phase 05 正式補款聯測及 TRX](05-payment.md#跨階段聯測)完成後，12 案通過，02-05 待 08 前端提醒聯測。下方保留歷次執行紀錄。
 
 ## 驗收紀錄
 
 ### 2026-12-29 · Phase 03 生命週期聯測
 
-新增 5 個方法共 10 例，全部通過。連同 Phase 02 原有 30 例，共 40 例通過。上表目前為 10 項通過、2 項部分執行、1 項未執行。環境、完整測試結果及 TRX 見[生命週期驗收紀錄](03-lifecycle.md#驗收紀錄)。
+新增 5 個方法共 10 例，全部通過。連同 Phase 02 原有 30 例，共 40 例通過。當時為 10 項通過、2 項部分執行、1 項未執行。環境、完整測試結果及 TRX 見[生命週期驗收紀錄](03-lifecycle.md#驗收紀錄)。
 
 | 編號 | 聯測結果 |
 |---|---|
 | 02-01 | 註冊未付款月票已啟用，學生快照指向該票，付款狀態為 `UnPaid`。 |
-| 02-06 | 來源與續約各取 Paid、UnPaid 的四種組合，皆保留原當前票及正確來源票號，續約票待啟用。已有未付款月票候補時，續約遭拒並回傳 `RENEWAL_QUEUE_CONFLICT`，資料不變。真實補款後的關聯仍待 Phase 05 驗證。 |
+| 02-06 | 來源與續約各取 Paid、UnPaid 的四種組合，皆保留原當前票及正確來源票號，續約票待啟用。已有未付款月票候補時，續約遭拒並回傳 `RENEWAL_QUEUE_CONFLICT`，資料不變。Phase 05 已驗證補款後保留關聯。 |
 | 02-07 | 未付款 SINGLE 各購買 1、3、5 張，按票號升冪逐張啟用。每張耗盡後才接續下一張，全部耗盡後清空當前票與付款快照。 |
 | 02-11 | 雙未付款並行購買成功。同時成立的兩張票中，較小票號啟用，另一張候補。快照指向啟用票且為 UnPaid，連續三次重算結果一致。 |
 
@@ -79,4 +81,4 @@ Phase 02 當時使用後端版本 `1511e05` 加該階段工作區變更、.NET S
 | 02-10 | Paid、UnPaid 各測 3 個中斷點。交易內確認明細後 0 張、第三張前 2 張、重算後 3 張。回滾後以獨立連線查核，該訂單、明細及記錄的票號均無殘留，目前方案未變。 |
 | 02-11 | 雙連線、雙交易驗證 Paid/Paid、Paid/UnPaid、UnPaid/UnPaid。每組 2 筆成功，各 1 明細及 1 張不同票號，關聯正確。含已付款票的組合有 1 張當前票。 |
 | 02-12 | 已付款與未付款的並行續約各測 1 組。每組 1 筆成功，另 1 筆收到 RENEWAL_SOURCE_ALREADY_USED。重讀只見原票及 1 張正確關聯的候補續約票。 |
-| 02-13 | 本輪未執行清償原單聯測，待 Phase 05 使用正式補款流程驗證。 |
+| 02-13 | Phase 02 當時未執行，Phase 05 已完成兩條路徑的正式補款聯測。 |

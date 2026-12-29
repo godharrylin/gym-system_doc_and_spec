@@ -13,10 +13,12 @@ R02、R03、R10、R15。對照[進出場現行規則](../../../IO_gyms/current/R
 | 04-01 | 有效未付款月票與已付款對照組分別進場 | 兩者皆可進場，成功事件關聯實際票號。未付款票維持欠款，不產生收款時間 | 通過<br>6 例通過，含原紅燈 5 例<br>`Evidence_04_01_ShouldBindOriginalPass_WhenGateSucceeds`（3 例）<br>`Evidence_04_01_ShouldProvideNullableTicketId_WhenReadingGateSchema`（1 例）<br>`GymAccess_04_01_ShouldAllowActiveMonthly_WhenPaymentStateIsLegal`（2 例） |
 | 04-02 | 有效已付款 A 與待啟用未付款 B 並存，從未付款篩選找到會員後進場 | 使用 A，B 未啟用且無使用紀錄，篩選結果不干預驗票 | 部分執行。已驗證進場使用 A，B 保持待啟用且無出席、占用或核銷。待 Phase 07 從未付款篩選實際找到該會員後聯測。<br>1 例通過<br>`Access_04_02_ShouldUsePaidCurrent_WhenUnpaidCandidateExists`（1 例） |
 | 04-03 | 分別只持有尚未到可啟用日、已過期、已耗盡及已取消票，無其他可用票 | 各次均不得以該票開門，不新增成功使用紀錄 | 通過<br>19 例通過，含原紅燈 3 例<br>`Access_04_03_ShouldDenyEntryAndConfirmation_WhenPaymentPairInvalid`（5 例）<br>`Access_04_03_ShouldNotDispatch_WhenPassUnavailable`（4 例）<br>`Access_04_03_ShouldRejectNullItem_WhenHeaderIsPaid`（1 例）<br>`Settlement_04_03_ShouldKeepCredit_WhenFixedPaymentPairInvalid`（5 例）<br>`GymAccess_04_03_ShouldRejectActiveMonthly_WhenPaymentStateIsInvalid`（4 例） |
-| 04-04 | 當前票到期後，兩張同順位候補皆可啟用，先成立的 B 未付款，後成立的 C 已付款。進場後補收 B 並再次驗票 | 兩次都使用 B，C 仍待啟用。成功紀錄關聯 B，補款不觸發換票 | 部分執行。已驗證先成立的 B 優先，Fixture 模擬收款後仍使用 B、日期與額度不變，C 待啟用。待 Phase 05 真實補付款 API 聯測。<br>1 例通過，含原紅燈 1 例<br>`Access_04_04_ShouldKeepEarlierOrder_WhenCollectedBetweenEntries`（1 例） |
+| 04-04 | 當前票到期後，兩張同順位候補皆可啟用，先成立的 B 未付款，後成立的 C 已付款。進場後補收 B 並再次驗票 | 兩次都使用 B，C 仍待啟用。成功紀錄關聯 B，補款不觸發換票 | 通過。兩次進場均使用 B，保留進場證據，C 仍候補。<br>Phase 05 聯測 1 例通過<br>`Payment_04_04_ShouldKeepEntryEvidenceAcrossRealCollection`<br>原驗證 1 例通過，含原紅燈 1 例<br>`Access_04_04_ShouldKeepEarlierOrder_WhenCollectedBetweenEntries`（1 例） |
 | 04-05 | 分別設定帳號停用、學生角色停用、缺少學生資料、裝置無效、無可用場次或占用限制未通過 | 即使未付款票有效，也不得繞過相應檢查。失敗事件不當作使用證據 | 通過<br>6 例通過<br>`Access_04_05_ShouldNotDispatch_WhenUnpaidEntryBlocked`（3 例）<br>`GymAccess_04_05_ShouldStopBeforeReconciliation_WhenIdentityInvalid`（3 例） |
 | 04-06 | 未付款月票成功進場後立即出場，未完成課程，再嘗試取消 | 成功進場已構成使用，禁止取消。另一名只有失敗事件的會員不因此被判為已使用 | 部分執行。已驗證立即離場仍保留原進場票號，失敗與模擬事件不影響在館狀態。待 Phase 06 以取消 API 驗證成功使用禁止取消及失敗事件對照。<br>3 例通過，含原紅燈 3 例<br>`Evidence_04_06_ShouldCountOnlyRealSuccess_WhenLeavingBeforeConfirmation`（3 例） |
 | 04-07 | 沒有成功進場事件，分別提供關聯該票的實際出席或扣次紀錄 | 任一證據均禁止取消。若使用紀錄無法辨識使用票號則暫停取消並交人工核對 | 部分執行。已驗證 A 重選或清空出席票號時原進場票號不變。待 Phase 06 聯測無成功進場時單靠出席或核銷禁止取消，及歸屬不明時暫停取消並交人工核對。<br>2 例通過，含原紅燈 2 例<br>`Evidence_04_07_ShouldKeepEntryTicket_WhenConfirmationChangesAttendance`（2 例） |
+
+2026-12-29 [Phase 05 正式補款聯測及 TRX](05-payment.md#跨階段聯測)完成後，13 案通過，04-02 待 07，04-06、04-07 待 06。下方保留歷次執行紀錄。
 
 ## 課程、扣次與接續
 
@@ -41,7 +43,7 @@ R02、R03、R10、R15。對照[進出場現行規則](../../../IO_gyms/current/R
 
 ### 2026-12-29 本機自動化驗證
 
-後端 `dbb0137`、文件 `cad9455` 加工作區變更。上表 16 案共 79 例通過，12 案通過、4 案部分執行。範圍為本機 GymDB 與測試替身，未操作實體門禁、未部署其他環境，實機及人工驗收另列。取消資格對照[取消驗收](06-cancellation.md)。
+後端 `dbb0137`、文件 `cad9455` 加工作區變更。Phase 04 當時 16 案共 79 例通過，12 案通過、4 案部分執行。範圍為本機 GymDB 與測試替身，未操作實體門禁、未部署其他環境，實機及人工驗收另列。取消資格對照[取消驗收](06-cancellation.md)。
 
 - SQL 課程 Fixture 使用台灣測試時鐘，`ClassProcessing.Enabled=true`、`StartDate=2099-09-06`。預設課程 09:55–10:55，進場 10:00、A 截止 10:05。前堂耗盡為 1 → 0，接續票由下一堂重驗。跨日順位另於次日重整，記憶體對照使用 2026-09-07 及次日。
 - 04-03 的明細付款欄位不允許 NULL，SQL Server 以 515 拒絕。主檔 NULL、主明細不一致及非法狀態由隔離訂單測試。04-05 身分、角色與學生資料在驗票前攔截，裝置失效、無場次、占用不足均不送出開門命令。
