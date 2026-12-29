@@ -1,6 +1,6 @@
-# 未付款發券與收款管理｜暫存規劃
+# 未付款發券與收款管理｜主計畫
 
-2026-12-29。本目錄供後續共同整理，尚未取代[功能索引](../README.md)、[既有計畫](../implement_plan/README.md)或[票券生命週期規格](../ticket-lifecycle-spec.md)。[舊計畫 A03](../implement_plan/05-remaining-alignment-plan.md) 的付款後發券與新需求不同，舊測試結果不代表下列需求已通過。
+2026-12-29。本輪未付款發券以此進度表和各階段決策為準。[功能索引](../README.md)、[既有計畫](../implement_plan/README.md)及[票券生命週期規格](../ticket-lifecycle-spec.md)保留供查閱。[舊計畫 A03](../implement_plan/05-remaining-alignment-plan.md) 的付款後發券與新需求不同，舊測試結果不代表下列需求已通過。
 
 ## 階段進度
 
@@ -14,7 +14,17 @@
 | [06 未付款訂單取消](06-cancellation.md) | 02、03、04，與 05 協調交易 | 本機後端 919/919。[驗收](verification/06-cancellation.md) 合併走查後 21 案通過、2 案部分執行。06-17 已補驗，06-04、06-05 待補後端情境。 |
 | [07 學生列表與會員票券查詢](07-queries.md) | 03、05、06 | 本機後端實作完成，[驗收 25 案](verification/07-queries.md)通過。全量 1013/1013，62 例紅燈全轉綠，待程式碼 Review |
 | [08 前端補付款、取消及再次購票提醒](08-ui.md) | 05、06、07 | **已完成（22 / 22 通過）**，0 案部分執行。2026-12-29 使用者正式簽核 [08-16](verification/08-ui.md#08-16-人工簽核與結案)，Phase 08 結案。08-04 採使用者同意的指定日期驗證，未自然跨日。 |
-| [09 系統整合、回歸測試與部署驗收](09-integration.md) | 01–08 | 未實作 |
+| [09 系統整合、回歸測試與部署驗收](09-integration.md) | 01–08 | Step 1.5 文件待審，D1～D12 已定案。[09-01～09-18](verification/09-integration.md) 全部未執行。 |
+
+### Phase 09 分波與審查
+
+使用者審查 Step 1.5 通過後才進入 Wave 1 Step 2。每波獨立走紅燈 → 綠燈 → Diff Review → Commit，依[分波白名單](09-integration.md#分波白名單)控制改動。以下均為預定工作。
+
+| 波次 | 範圍 | 驗收 |
+|---|---|---|
+| Wave 1 | 購票雙端點授權、JWT 真實操作者（含註冊併購與票券建立者）、前端 apiFetch 保留 OrderApiError 與 AbortSignal，測試先行補齊 05-03、05-09、05-13、06-04、06-05 | 09-13、09-14、09-18 |
+| Wave 2 | 五索引安全強化、8+1 實際計畫、雙向鎖序、同會員競爭與不同會員對照、測試環境短期 XE | 05-14、05-15、09-11 技術證據、09-15 |
+| Wave 3 | [Credit 單筆更正](09-credit-correction.md)診斷、升級與回復，跨流程回歸、[部署手冊](09-deployment-runbook.md)演練與最終證據對帳 | 09-16、09-17、09-01～09-12，含 09-11 環境驗收 |
 
 ### Phase 07 決策摘要
 
@@ -43,7 +53,7 @@
 | D4 | 共用 GET 五種與 POST 409 八種原因提示，列出關聯票號。整單與單票資格分開，禁止部分或強制取消。 |
 | D5 | 同一 orderId 防重送，整單 Cash 收款與取消互斥。取消原因去空白後必填。204、409 後重查帳務與列表，結果不明不自動重送。 |
 | D6 | Phase 08 僅授權將 GymAccessEligibilityService.cs 第 195、216、221 行訊息改為「目前沒有可用票券。」保留錯誤碼、回傳結構、進出場判定及 Phase 07 查詢方法與結案文件。修正 TicketSelectionPanel.tsx 第 134、135、189 行，涵蓋 BuyTicketModal 與 AddMemberPage。 |
-| D7 | Staff 登入落在會員列表，只開放查詢、帳務、補款及兩種合格取消。購票、提醒、編輯與其他管理功能限 Admin。現有購票 POST 和可購方案 GET 均未限制操作者角色，後端處置待決。 |
+| D7 | Staff 登入落在會員列表，只開放查詢、帳務、補款及兩種合格取消。購票、提醒、編輯與其他管理功能限 Admin。Phase 08 僅驗前端隔離，購票 POST 和可購方案 GET 的後端授權已排入 Phase 09 Wave 1。 |
 | D8 | 停用會員可查、可依原額補款，不新增啟停欄位或標籤，不推測狀態、不重新啟用。 |
 | D9 | Step 2 沿用 node:test、Vite ssrLoadModule、Mock fetch，不新增依賴。補三處後端文案斷言，08-16 四類證據分列。 |
 | D10 | 保留 08-01～08-16，新增 08-17～08-22。交叉核對 [02-05](verification/02-issuance.md)、[05-01、02、04、08](verification/05-payment.md)、[06-07、09、12～17](verification/06-cancellation.md)。 |

@@ -1,5 +1,7 @@
 # Ticket Purchasable 規格索引
 
+未付款發券請先看[最新主計畫與進度](impelement_plan_2/README.md)、[Phase 09 決策與分波範圍](impelement_plan_2/09-integration.md)及[驗收矩陣](impelement_plan_2/verification/09-integration.md)。本輪變更以該主計畫為準，以下舊連結保留供追溯。
+
 本目錄整理「學生可購買票券方案」目前程式碼行為與舊計畫中仍有效的設計決策。
 
 ## 文件分工
