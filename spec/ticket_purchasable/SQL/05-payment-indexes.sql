@@ -1,12 +1,35 @@
 ﻿-- Phase 05 方案 B，正式上線前在目標業務資料庫單獨執行。
--- 先確認 DB_NAME()、維護時段與空間。預設補建，改為 1 可唯讀預覽。
+-- 先確認 DB_NAME()、維護時段與空間。預設只預覽，核准後明確改為 0 才補建。
 -- 逐支自動提交，失敗後修正原因再重跑。保留現有 PK、UQ 及所有索引。
 -- 索引提供 Seek 路徑，執行計畫於 Phase 09 在本機或測試環境確認。
 SET NOCOUNT ON;
-DECLARE @PreviewOnly bit = 0;
+DECLARE @PreviewOnly bit = 1;
 
 IF @@TRANCOUNT <> 0 OR (@@OPTIONS & 2) <> 0
     THROW 51000, N'請使用無外層交易且關閉 IMPLICIT_TRANSACTIONS 的連線。', 1;
+
+-- 首鍵相符的複合索引無法保證單欄唯一性。INCLUDE 不計入鍵數。
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes i
+    JOIN sys.index_columns k ON k.object_id=i.object_id AND k.index_id=i.index_id
+    WHERE i.object_id=OBJECT_ID(N'dbo.sdt_profile', N'U')
+      AND i.is_primary_key=1 AND i.type=1 AND i.is_disabled=0
+      AND i.is_hypothetical=0 AND i.has_filter=0 AND k.key_ordinal>0
+    GROUP BY i.index_id
+    HAVING COUNT(*)=1 AND MAX(COL_NAME(k.object_id,k.column_id))=N'usr_id'
+)
+    THROW 51002, N'需要有效的 dbo.sdt_profile(usr_id) 單欄叢集主鍵。', 1;
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes i
+    JOIN sys.index_columns k ON k.object_id=i.object_id AND k.index_id=i.index_id
+    WHERE i.object_id=OBJECT_ID(N'dbo.orders', N'U')
+      AND i.is_unique=1 AND i.type IN (1,2) AND i.is_disabled=0
+      AND i.is_hypothetical=0 AND i.has_filter=0 AND k.key_ordinal>0
+    GROUP BY i.index_id
+    HAVING COUNT(*)=1 AND MAX(COL_NAME(k.object_id,k.column_id))=N'orders_id'
+)
+    THROW 51003, N'需要有效的 dbo.orders(orders_id) 單欄唯一約束或唯一索引。', 1;
 
 DECLARE @Targets TABLE
 (
@@ -31,9 +54,10 @@ UPDATE t
 SET ExistingName = usable.name,
     Result = CASE
         WHEN c.column_id IS NULL THEN 'MISSING'
-        WHEN usable.name IS NOT NULL THEN 'SKIP'
         WHEN EXISTS (SELECT 1 FROM sys.indexes AS x
-                     WHERE x.object_id = c.object_id AND x.name = t.ProposedName) THEN 'CONFLICT'
+                     WHERE x.object_id = c.object_id AND x.name = t.ProposedName)
+             AND (usable.name IS NULL OR usable.name <> t.ProposedName) THEN 'CONFLICT'
+        WHEN usable.name IS NOT NULL THEN 'SKIP'
         ELSE 'CREATE'
     END
 FROM @Targets AS t
@@ -49,7 +73,7 @@ OUTER APPLY
     WHERE i.object_id = c.object_id AND k.column_id = c.column_id
       AND k.key_ordinal = 1 AND i.type IN (1, 2)
       AND i.is_disabled = 0 AND i.is_hypothetical = 0 AND i.has_filter = 0
-    ORDER BY i.is_primary_key DESC, i.is_unique DESC, i.index_id
+    ORDER BY CASE WHEN i.name = t.ProposedName THEN 0 ELSE 1 END, i.is_primary_key DESC, i.is_unique DESC, i.index_id
 ) AS usable;
 
 SELECT DB_NAME() AS DatabaseName, TableName, KeyName, ExistingName, ProposedName, Result AS PlannedAction
